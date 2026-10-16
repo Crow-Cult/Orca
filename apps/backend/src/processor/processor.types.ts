@@ -1,0 +1,20 @@
+export type TradingPerformance = {
+  totalReturn: number;
+  tradesCount: number;
+  winRate: number | null;
+  avgWin: number | null;
+  avgLoss: number | null;
+  profitFactor: number | null;
+  expectancy: number | null;
+  maxDrawdown: number | null;
+  volatility: number | null;
+  sharpeRatio: number | null;
+  sortinoRatio: number | null;
+  calmarRatio: number | null;
+  cagr: number | null;
+  rMultipleAvg: number | null;
+  rMultipleMedian: number | null;
+  avgHoldingTimeMs: number | null;
+  exposure: number | null;
+  riskPerTrade: number | null;
+};

@@ -1,0 +1,78 @@
+{
+  "name": "orca-revenant",
+  "version": "1.0.0",
+  "description": "A modern, scalable platform built with a monorepo architecture using NestJS, Supabase, and Kysely for efficient data processing and management.",
+  "author": "localX",
+  "homepage": "https://github.com/username/orca-revenant#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/username/orca-revenant.git"
+  },
+  "bugs": {
+    "url": "https://github.com/username/orca-revenant/issues"
+  },
+  "keywords": [
+    "nestjs",
+    "typescript",
+    "monorepo",
+    "supabase",
+    "kysely",
+    "postgresql",
+    "turborepo",
+    "pnpm",
+    "bullmq",
+    "docusaurus",
+    "database",
+    "api",
+    "backend",
+    "data-processing",
+    "orm",
+    "serverless",
+    "fullstack"
+  ],
+  "main": "index.js",
+  "scripts": {
+    "build": "turbo build",
+    "start:dev": "turbo dev",
+    "lint": "turbo lint",
+    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+    "start:supabase": "supabase start",
+    "run:functions": "supabase functions serve --no-verify-jwt --env-file .env.local",
+    "doc:start": "turbo run --filter=\"doc\" start:dev",
+    "app:backend": "turbo run --filter=\"backend\"",
+    "typegen": "kysely-codegen --env-file .env.development.local --out-file ./packages/types/src/database.types.ts",
+    "db:update:max_locks_per_transaction": "docker exec -it supabase_db_orca-revenant bash -c 'echo \"max_locks_per_transaction = '128'\" >> /etc/postgresql/postgresql.conf && su postgres -c \"/usr/lib/postgresql/bin/pg_ctl reload\"'",
+    "db:reset": "supabase db reset && pnpm run db:update:max_locks_per_transaction && pnpm kysely migrate:latest --cwd ./database && pnpm kysely seed:run --cwd ./database && pnpm typegen",
+    "db:dump": "docker exec supabase_db_orca-revenant pg_dump -U postgres -d postgres --data-only --rows-per-insert=1000 -f /tmp/dump.sql && docker cp supabase_db_orca-revenant:/tmp/dump.sql ./dump.sql",
+    "db:restore": "docker exec -i supabase_db_orca-revenant psql -U postgres -d \"$DATABASE_URL\" -v ON_ERROR_STOP=0 < dump_price.sql",
+    "db:migration:setup": "psql \"postgresql://postgres:your-super-secret-and-long-postgres-password@127.0.0.1:5433/postgres\" -c \"DROP TABLE IF EXISTS kysely_migration_lock CASCADE; DROP TABLE IF EXISTS kysely_migration CASCADE; CREATE TABLE kysely_migration (name VARCHAR(255) NOT NULL, timestamp VARCHAR(255) NOT NULL, PRIMARY KEY (name)); CREATE TABLE kysely_migration_lock (id VARCHAR(255) NOT NULL, is_locked BOOLEAN NOT NULL DEFAULT FALSE, PRIMARY KEY (id));\"",
+    "db:migration:setup:soft": "psql \"postgresql://postgres:your-super-secret-and-long-postgres-password@127.0.0.1:5433/postgres\" -c \"CREATE TABLE IF NOT EXISTS kysely_migration (name VARCHAR(255) NOT NULL, timestamp VARCHAR(255) NOT NULL, PRIMARY KEY (name)); CREATE TABLE IF NOT EXISTS kysely_migration_lock (id VARCHAR(255) NOT NULL, is_locked BOOLEAN NOT NULL DEFAULT FALSE, PRIMARY KEY (id));\"",
+    "db:migration:latest": "pnpm run db:migration:setup:soft && pnpm kysely migrate:latest --cwd ./database",
+    "db:migration:clean": "pnpm run db:migration:setup && pnpm kysely migrate:latest --cwd ./database",
+    "db:migration:seed": "pnpm kysely seed:run --cwd ./database"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "kysely": "^0.27.5",
+    "pg": "^8.13.1",
+    "prettier": "^3.2.5",
+    "turbo": "^2.3.3",
+    "typescript": "5.5.4"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10",
+    "kysely-codegen": "^0.17.0",
+    "kysely-ctl": "^0.10.1",
+    "supabase": "^2.0.0",
+    "turbo": "^2.3.3"
+  },
+  "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=18"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "private": true
+}
