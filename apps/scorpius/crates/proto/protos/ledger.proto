@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package exchange.ledger;
+
+service LedgerService {
+  rpc Reserve(ReserveRequest) returns (ReserveResponse);
+  rpc Release(ReleaseRequest) returns (ReleaseResponse);
+  rpc SettleTrade(SettleTradeRequest) returns (SettleTradeResponse);
+  rpc Deposit(DepositRequest) returns (DepositResponse);
+  rpc GetBalances(GetBalancesRequest) returns (GetBalancesResponse);
+}
+
+message DepositRequest {
+  string request_id = 1;
+  string user_id = 2;
+  string asset = 3;
+  int64 amount = 4;
+  uint32 scale = 5;
+}
+
+message DepositResponse {
+  bool success = 1;
+  string reason = 2;
+}
+
+message GetBalancesRequest {}
+
+message GetBalancesResponse {
+  repeated BalanceEntry balances = 1;
+}
+
+message BalanceEntry {
+  string user_id = 1;
+  string asset = 2;
+  int64 available_amount = 3;
+  uint32 available_scale = 4;
+  int64 locked_amount = 5;
+  uint32 locked_scale = 6;
+}
+
+message ReserveRequest {
+string request_id = 1; // idempotency key
+string user_id = 2;
+string asset = 3; // e.g. BTC, USDT
+int64 amount = 4; // fixed-point
+uint32 scale = 5; // decimals
+}
+
+
+message ReserveResponse {
+bool success = 1;
+string reason = 2; // insufficient_funds, duplicate, etc
+}
+
+
+message ReleaseRequest {
+string request_id = 1; // idempotency key
+string user_id = 2;
+string asset = 3;
+int64 amount = 4;
+uint32 scale = 5;
+}
+
+message ReleaseResponse {
+bool success = 1;
+}
+
+
+message SettleTradeRequest {
+string trade_id = 1; // idempotency key
+string buyer_id = 2;
+string seller_id = 3;
+string base_asset = 4; // BTC
+string quote_asset = 5; // USDT
+int64 base_amount = 6;
+int64 quote_amount = 7;
+uint32 scale = 8;
+}
+
+message SettleTradeResponse {
+bool success = 1;
+}

@@ -1,0 +1,99 @@
+syntax = "proto3";
+
+package exchange.matching;
+
+service MatchingService {
+  rpc PlaceOrder (PlaceOrderRequest) returns (PlaceOrderResponse);
+  rpc CancelOrder (CancelOrderRequest) returns (CancelOrderResponse);
+  // Inspect live orderbook (in-memory only; no DB)
+  rpc GetOrderBook (MatchingOrderBookRequest) returns (MatchingOrderBookResponse);
+  rpc ListRestingOrders (ListRestingOrdersRequest) returns (ListRestingOrdersResponse);
+}
+
+message PlaceOrderRequest {
+  string order_id = 1;    // idempotency key for the order
+  string user_id = 2;
+  string market_id = 3;
+  Side side = 4;
+  OrderType order_type = 5;
+  int64 price = 6;        // fixed precision, optional for market orders
+  int64 quantity = 7;
+  uint32 scale = 8;       // decimal scale
+}
+
+message PlaceOrderResponse {
+  bool accepted = 1;
+  repeated TradeExecuted trades = 2;
+}
+
+message CancelOrderRequest {
+  string order_id = 1;
+}
+
+message CancelOrderResponse {
+  bool success = 1;
+}
+
+message MatchingOrderBookRequest {
+  string market_id = 1;  // optional; if empty, returns the single in-memory book
+}
+
+message MatchingOrderBookResponse {
+  repeated MatchingPriceLevel bids = 1;  // descending by price (best bid first)
+  repeated MatchingPriceLevel asks = 2;  // ascending by price (best ask first)
+}
+
+message MatchingPriceLevel {
+  int64 price = 1;
+  int64 quantity = 2;   // total resting quantity at this price
+  uint32 scale = 3;
+}
+
+message ListRestingOrdersRequest {
+  string market_id = 1;  // optional filter; if empty, all resting orders
+}
+
+message ListRestingOrdersResponse {
+  repeated RestingOrder orders = 1;
+}
+
+message RestingOrder {
+  string order_id = 1;   // internal id (u64 as string)
+  string user_id = 2;
+  Side side = 3;
+  int64 price = 4;
+  uint32 price_scale = 5;
+  int64 quantity = 6;
+  uint32 quantity_scale = 7;
+  int64 filled = 8;
+  uint32 filled_scale = 9;
+  int64 remaining = 10;
+  uint32 remaining_scale = 11;
+  string status = 12;    // New, PartiallyFilled
+}
+
+enum Side {
+  SIDE_UNSPECIFIED = 0;
+  BUY = 1;
+  SELL = 2;
+}
+
+enum OrderType {
+  ORDER_TYPE_UNSPECIFIED = 0;
+  LIMIT = 1;
+  MARKET = 2;
+}
+
+message TradeExecuted {
+  string trade_id = 1;
+
+  string buyer_id = 2;
+  string seller_id = 3;
+
+  string base_asset = 4;
+  string quote_asset = 5;
+
+  int64 base_amount = 6;
+  int64 quote_amount = 7;
+  uint32 scale = 8;
+}

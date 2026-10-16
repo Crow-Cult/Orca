@@ -1,0 +1,46 @@
+# Deploy to development environment
+# Fix for line 85: ensure indentation is spaces (not tabs), and quote values that contain ":"
+name: Deploy Development
+
+on:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Line 85 area: use spaces only; quote any value containing ":"
+      - name: Deploy to development
+        run: |
+          echo "Deploy to development environment"
+          # Add your deploy commands here
+
+      - name: Notify
+        if: always()
+        run: echo "Deploy job finished"
