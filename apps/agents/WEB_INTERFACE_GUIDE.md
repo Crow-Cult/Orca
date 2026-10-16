@@ -125,7 +125,7 @@ This will verify:
 You can check the RAG system status through the web interface or programmatically:
 
 ```python
-from financial_advisor_ai.tools.rag_search import get_rag_system_info
+from stella.tools.rag_search import get_rag_system_info
 
 result = get_rag_system_info()
 print(result['result'])

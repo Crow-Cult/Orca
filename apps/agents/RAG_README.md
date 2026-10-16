@@ -22,7 +22,7 @@ This document describes the Retrieval-Augmented Generation (RAG) system implemen
 ## 📁 Architecture
 
 ```
-financial_advisor_ai/
+stella/
 ├── rag/
 │   ├── __init__.py              # Module exports
 │   ├── embedding_service.py     # Multi-provider embedding service
@@ -80,7 +80,7 @@ export COHERE_API_KEY="your-cohere-api-key"
 ### Basic Setup
 
 ```python
-from financial_advisor_ai.rag import (
+from stella.rag import (
     EmbeddingService,
     VectorStore, 
     DocumentProcessor,

@@ -1,9 +1,9 @@
 # """
-# Main script to demonstrate the usage of all tools in the financial_advisor_ai package.
+# Main script to demonstrate the usage of all tools in the stella package.
 # """
 
 # import json
-# from financial_advisor_ai.tools import (
+# from stella.tools import (
 #     get_portfolio_assets,
 #     get_portfolio_transactions,
 #     get_asset_price

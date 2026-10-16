@@ -116,7 +116,7 @@ The web interface will be available at: **http://localhost:8000**
 ### 2. Use the Agent Programmatically
 
 ```python
-from financial_advisor_ai.agent import root_agent
+from stella.agent import root_agent
 
 # The agent now has RAG capabilities built-in
 response = root_agent.run("What was Apple's revenue in Q4 2023?")
@@ -126,7 +126,7 @@ print(response)
 ### 3. Direct RAG Usage
 
 ```python
-from financial_advisor_ai.rag import (
+from stella.rag import (
     EmbeddingService,
     VectorStore,
     DocumentProcessor,
@@ -189,7 +189,7 @@ get_rag_system_info()
 ### Switching Models
 
 ```python
-from financial_advisor_ai.rag import EmbeddingService, RECOMMENDED_MODELS
+from stella.rag import EmbeddingService, RECOMMENDED_MODELS
 
 # Use OpenAI's best model
 embedding_service = EmbeddingService(
@@ -232,7 +232,7 @@ embedding_service = EmbeddingService(
 poetry run pytest
 
 # Run with coverage
-poetry run pytest --cov=financial_advisor_ai
+poetry run pytest --cov=stella
 
 # Run specific test file
 poetry run pytest tests/test_rag.py
@@ -246,16 +246,16 @@ make test-verbose
 
 ```bash
 # Format code
-poetry run black financial_advisor_ai/
+poetry run black stella/
 
 # Sort imports
-poetry run isort financial_advisor_ai/
+poetry run isort stella/
 
 # Lint code
-poetry run flake8 financial_advisor_ai/
+poetry run flake8 stella/
 
 # Type checking
-poetry run mypy financial_advisor_ai/
+poetry run mypy stella/
 
 # Or use the Makefile for convenience
 make format    # Format code
@@ -306,28 +306,23 @@ make clear-vector # Clear vector store data
 ## 📁 Project Structure
 
 ```
-financial_advisor_ai/
-├── financial_advisor_ai/
-│   ├── agent.py                 # Main Google ADK agent
-│   ├── rag/                     # RAG system components
-│   │   ├── embedding_service.py # Multi-provider embeddings
-│   │   ├── document_processor.py# Document parsing & chunking
-│   │   ├── vector_store.py      # FAISS vector database
-│   │   └── retriever.py         # RAG retrieval logic
-│   ├── tools/                   # Agent tools
-│   │   ├── rag_search.py        # RAG integration tools
-│   │   └── ...                  # Other financial tools
-│   ├── utils/                   # Utility functions
-│   └── clients/                 # API clients
-├── examples/
-│   └── rag_example.py          # Complete demo script
-├── tests/                      # Test suite
-├── data/                       # Data directory
-│   ├── documents/              # Financial documents
-│   └── vector_store/           # Vector database storage
-├── pyproject.toml              # Poetry configuration
-├── README.md                   # This file
-└── RAG_README.md              # Detailed RAG documentation
+financial-advisor-ai/
+├── stella/                     # Stella agent package (ADK app name: stella)
+│   ├── agent.py                # Main Google ADK agent
+│   ├── rag/                    # RAG system components
+│   │   ├── embedding_service.py
+│   │   ├── document_processor.py
+│   │   ├── vector_store.py
+│   │   └── retriever.py
+│   ├── tools/                  # Agent tools
+│   ├── clients/                # API clients
+│   └── utils/
+├── data/
+│   └── documents/              # Financial documents
+├── tests/
+├── pyproject.toml
+├── Makefile
+└── README.md
 ```
 
 ## 🚨 Troubleshooting
