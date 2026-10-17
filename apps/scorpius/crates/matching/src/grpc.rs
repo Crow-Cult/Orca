@@ -1,138 +1,172 @@
-// crates/matching/src/grpc.rs
-
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use tonic::{Request, Response, Status};
 
 use proto::generated::{
-    matching_service_server::MatchingService, CancelOrderRequest, CancelOrderResponse,
-    ListRestingOrdersRequest, ListRestingOrdersResponse, MatchingOrderBookRequest,
-    MatchingOrderBookResponse, MatchingPriceLevel, PlaceOrderRequest, PlaceOrderResponse,
-    RestingOrder, TradeExecuted,
+    self as pb, matching_service_server::MatchingService, CancelOrderRequest, CancelOrderResponse,
+    GetOrderRequest, GetOrderResponse, ListRestingOrdersRequest, ListRestingOrdersResponse,
+    MatchingOrderBookRequest, MatchingOrderBookResponse, MatchingPriceLevel, OrderState,
+    PlaceOrderRequest, PlaceOrderResponse, TradeExecuted,
+};
+use scorpius_core::{
+    AccountId, ClientOrderId, MarketId, Order, OrderId, OrderType, PriceTicks, QtyLots, RejectCode,
+    Side, TimeInForce,
 };
 
-use crate::engine::MatchingEngine;
-// Use fully qualified paths to avoid shadowing std::core for tonic::async_trait macro
+use crate::engine::{CancelOutcome, Trade};
+use crate::router::{MarketRouter, PlaceCommand};
 
-/// gRPC adapter around the synchronous MatchingEngine
+/// gRPC adapter around the synchronous [`MarketRouter`].
 #[derive(Clone)]
 pub struct MatchingGrpcService {
-    engine: Arc<Mutex<MatchingEngine>>,
+    router: Arc<Mutex<MarketRouter>>,
 }
 
 impl MatchingGrpcService {
-    pub fn new(engine: MatchingEngine) -> Self {
+    pub fn new(router: MarketRouter) -> Self {
         Self {
-            engine: Arc::new(Mutex::new(engine)),
+            router: Arc::new(Mutex::new(router)),
         }
     }
 
-    /// Hash order_id string to u64 (same as PlaceOrder) so CancelOrder accepts the same string.
-    fn order_id_string_to_internal(order_id: &str) -> scorpius_core::OrderId {
-        use std::collections::hash_map::DefaultHasher;
-        use std::hash::{Hash, Hasher};
-        let mut hasher = DefaultHasher::new();
-        order_id.hash(&mut hasher);
-        scorpius_core::OrderId(hasher.finish())
+    #[allow(clippy::result_large_err)]
+    fn router(&self) -> Result<MutexGuard<'_, MarketRouter>, Status> {
+        self.router
+            .lock()
+            .map_err(|_| Status::internal("matching state unavailable"))
     }
 }
 
+pub fn side_from_proto(value: i32) -> Option<Side> {
+    match pb::Side::try_from(value).ok()? {
+        pb::Side::Buy => Some(Side::Buy),
+        pb::Side::Sell => Some(Side::Sell),
+        pb::Side::Unspecified => None,
+    }
+}
+
+pub fn side_to_proto(side: Side) -> i32 {
+    match side {
+        Side::Buy => pb::Side::Buy as i32,
+        Side::Sell => pb::Side::Sell as i32,
+    }
+}
+
+pub fn order_type_from_proto(value: i32) -> Option<OrderType> {
+    match pb::OrderType::try_from(value).ok()? {
+        pb::OrderType::Limit => Some(OrderType::Limit),
+        pb::OrderType::Market => Some(OrderType::Market),
+        pb::OrderType::Unspecified => None,
+    }
+}
+
+pub fn time_in_force_from_proto(value: i32) -> Option<TimeInForce> {
+    match pb::TimeInForce::try_from(value).ok()? {
+        pb::TimeInForce::Gtc => Some(TimeInForce::Gtc),
+        pb::TimeInForce::Ioc => Some(TimeInForce::Ioc),
+        pb::TimeInForce::Fok => Some(TimeInForce::Fok),
+        pb::TimeInForce::Unspecified => None,
+    }
+}
+
+pub fn time_in_force_to_proto(tif: TimeInForce) -> i32 {
+    match tif {
+        TimeInForce::Gtc => pb::TimeInForce::Gtc as i32,
+        TimeInForce::Ioc => pb::TimeInForce::Ioc as i32,
+        TimeInForce::Fok => pb::TimeInForce::Fok as i32,
+    }
+}
+
+pub fn order_to_proto(order: &Order) -> OrderState {
+    OrderState {
+        order_id: order.id.0,
+        account_id: order.account_id.0,
+        client_order_id: order.client_order_id.to_string(),
+        market_id: order.market_id.0,
+        config_version: order.config_version,
+        side: side_to_proto(order.side),
+        time_in_force: time_in_force_to_proto(order.time_in_force),
+        price_ticks: order.price.0,
+        quantity_lots: order.quantity.0,
+        filled_lots: order.filled.0,
+        remaining_lots: order.remaining().0,
+        status: order.status.as_api_str().to_string(),
+    }
+}
+
+pub fn trade_to_proto(trade: &Trade) -> TradeExecuted {
+    TradeExecuted {
+        trade_id: trade.trade_id.to_string(),
+        market_id: trade.market_id().0,
+        trade_seq: trade.trade_id.trade_seq.0,
+        maker_order_id: trade.maker_order_id.0,
+        taker_order_id: trade.taker_order_id.0,
+        buyer_account_id: trade.buyer_account_id.0,
+        seller_account_id: trade.seller_account_id.0,
+        taker_side: side_to_proto(trade.taker_side),
+        price_ticks: trade.price.0,
+        quantity_lots: trade.quantity.0,
+        notional: trade.notional.0,
+    }
+}
+
+fn place_rejected(code: RejectCode, order_id: Option<OrderId>) -> PlaceOrderResponse {
+    PlaceOrderResponse {
+        accepted: false,
+        reject_code: code.as_str().to_string(),
+        order_id: order_id.map(|id| id.0).unwrap_or(0),
+        order: None,
+        trades: vec![],
+        replayed: false,
+    }
+}
+
+fn parse_place(req: &PlaceOrderRequest) -> Result<PlaceCommand, RejectCode> {
+    let invalid = RejectCode::InvalidRequest;
+    if req.account_id == 0 {
+        return Err(invalid);
+    }
+    Ok(PlaceCommand {
+        account_id: AccountId(req.account_id),
+        client_order_id: ClientOrderId::parse(&req.client_order_id).map_err(|_| invalid)?,
+        market_id: MarketId(req.market_id),
+        side: side_from_proto(req.side).ok_or(invalid)?,
+        order_type: order_type_from_proto(req.order_type).ok_or(invalid)?,
+        time_in_force: time_in_force_from_proto(req.time_in_force).ok_or(invalid)?,
+        price: PriceTicks(req.price_ticks),
+        quantity: QtyLots(req.quantity_lots),
+    })
+}
+
+fn unknown_market(code: RejectCode) -> Status {
+    Status::invalid_argument(code.as_str())
+}
+
 #[tonic::async_trait]
+#[allow(clippy::result_large_err)]
 impl MatchingService for MatchingGrpcService {
     async fn place_order(
         &self,
         request: Request<PlaceOrderRequest>,
     ) -> Result<Response<PlaceOrderResponse>, Status> {
         let req = request.into_inner();
-
-        // Parse market_id to extract base and quote assets (format: "BASE/QUOTE")
-        let (base_asset, quote_asset) = req
-            .market_id
-            .split_once('/')
-            .ok_or_else(|| Status::invalid_argument("market_id must be in format 'BASE/QUOTE'"))?;
-
-        // For now, we'll use a simple hash of the market_id string as the MarketId
-        // This is a workaround since MarketId is u64 but we receive a string
-        let market_id_hash = {
-            use std::collections::hash_map::DefaultHasher;
-            use std::hash::{Hash, Hasher};
-            let mut hasher = DefaultHasher::new();
-            req.market_id.hash(&mut hasher);
-            scorpius_core::MarketId(hasher.finish())
+        let command = match parse_place(&req) {
+            Ok(command) => command,
+            Err(code) => return Ok(Response::new(place_rejected(code, None))),
         };
-
-        // Parse order_id from request (idempotency key); same string works for CancelOrder
-        if req.order_id.is_empty() {
-            return Err(Status::invalid_argument("order_id is required"));
-        }
-        let order_id = Self::order_id_string_to_internal(&req.order_id);
-
-        // Check if order already exists (idempotency check)
-        let mut engine = self.engine.lock().unwrap();
-        if let Some(existing_order) = engine.get_order(order_id) {
-            // Order already exists, return existing trades (idempotent response)
-            // For simplicity, return empty trades - in production, you'd want to
-            // track and return the original trades
-            return Ok(Response::new(PlaceOrderResponse {
-                accepted: existing_order.status != scorpius_core::OrderStatus::Cancelled,
-                trades: vec![], // Could be enhanced to return original trades
-            }));
-        }
-
-        let order = scorpius_core::Order {
-            id: order_id,
-            user_id: scorpius_core::UserId(
-                req.user_id
-                    .parse()
-                    .map_err(|_| Status::invalid_argument("invalid user_id"))?,
-            ),
-            market_id: market_id_hash,
-            side: match req.side {
-                1 => scorpius_core::Side::Buy,
-                2 => scorpius_core::Side::Sell,
-                _ => return Err(Status::invalid_argument("invalid side")),
+        let outcome = self.router()?.place(command);
+        let response = match outcome {
+            Ok(outcome) => PlaceOrderResponse {
+                accepted: true,
+                reject_code: String::new(),
+                order_id: outcome.order.id.0,
+                order: Some(order_to_proto(&outcome.order)),
+                trades: outcome.trades.iter().map(trade_to_proto).collect(),
+                replayed: outcome.replayed,
             },
-            order_type: match req.order_type {
-                1 => scorpius_core::OrderType::Limit,
-                2 => scorpius_core::OrderType::Market,
-                _ => return Err(Status::invalid_argument("invalid order type")),
-            },
-            price: Some(scorpius_core::Money::new(req.price, req.scale)),
-            quantity: scorpius_core::Money::new(req.quantity, req.scale),
-            filled: scorpius_core::Money::new(0, req.scale),
-            status: scorpius_core::OrderStatus::New,
+            Err(reject) => place_rejected(reject.code, reject.order_id),
         };
-
-        let trades = engine.place_order(order.clone());
-
-        // Convert trades to TradeExecuted messages (use buyer_user_id/seller_user_id from Trade
-        // so we don't look up orders that may have been removed when fully filled)
-        let trade_executed: Vec<TradeExecuted> = trades
-            .into_iter()
-            .map(|trade| {
-                let scale_factor = 10_i64.pow(trade.quantity.scale);
-                let quote_amount = (trade.price.amount as i128 * trade.quantity.amount as i128)
-                    .checked_div(scale_factor as i128)
-                    .ok_or_else(|| Status::internal("quote_amount calculation overflow"))?
-                    as i64;
-
-                Ok(TradeExecuted {
-                    trade_id: trade.trade_id.0.to_string(),
-                    buyer_id: trade.buyer_user_id.0.to_string(),
-                    seller_id: trade.seller_user_id.0.to_string(),
-                    base_asset: base_asset.to_string(),
-                    quote_asset: quote_asset.to_string(),
-                    base_amount: trade.quantity.amount,
-                    quote_amount,
-                    scale: trade.quantity.scale,
-                })
-            })
-            .collect::<Result<Vec<_>, Status>>()?;
-
-        Ok(Response::new(PlaceOrderResponse {
-            accepted: true,
-            trades: trade_executed,
-        }))
+        Ok(Response::new(response))
     }
 
     async fn cancel_order(
@@ -140,76 +174,91 @@ impl MatchingService for MatchingGrpcService {
         request: Request<CancelOrderRequest>,
     ) -> Result<Response<CancelOrderResponse>, Status> {
         let req = request.into_inner();
-        if req.order_id.is_empty() {
-            return Err(Status::invalid_argument("order_id is required"));
-        }
-        // Same hash as PlaceOrder so the same order_id string (e.g. "order-1") works for both
-        let order_id = Self::order_id_string_to_internal(&req.order_id);
+        let result = self.router()?.cancel(
+            AccountId(req.account_id),
+            MarketId(req.market_id),
+            OrderId(req.order_id),
+        );
+        let response = match result {
+            Ok(CancelOutcome::Cancelled { order, cancelled }) => CancelOrderResponse {
+                success: true,
+                reject_code: String::new(),
+                order: Some(order_to_proto(&order)),
+                already_final: false,
+                cancelled_lots: cancelled.0,
+            },
+            Ok(CancelOutcome::AlreadyCancelled { order }) => CancelOrderResponse {
+                success: true,
+                reject_code: String::new(),
+                order: Some(order_to_proto(&order)),
+                already_final: true,
+                cancelled_lots: 0,
+            },
+            Err(error) => CancelOrderResponse {
+                success: false,
+                reject_code: error.code.as_str().to_string(),
+                order: error.order.as_ref().map(order_to_proto),
+                already_final: false,
+                cancelled_lots: 0,
+            },
+        };
+        Ok(Response::new(response))
+    }
 
-        let mut engine = self.engine.lock().unwrap();
-        let success = engine.cancel_order(order_id);
-
-        Ok(Response::new(CancelOrderResponse { success }))
+    async fn get_order(
+        &self,
+        request: Request<GetOrderRequest>,
+    ) -> Result<Response<GetOrderResponse>, Status> {
+        let req = request.into_inner();
+        let found = self
+            .router()?
+            .order(AccountId(req.account_id), OrderId(req.order_id));
+        let response = match found {
+            Some((order, fills)) => GetOrderResponse {
+                found: true,
+                order: Some(order_to_proto(&order)),
+                fills: fills.iter().map(trade_to_proto).collect(),
+            },
+            None => GetOrderResponse {
+                found: false,
+                order: None,
+                fills: vec![],
+            },
+        };
+        Ok(Response::new(response))
     }
 
     async fn get_order_book(
         &self,
-        _request: Request<MatchingOrderBookRequest>,
+        request: Request<MatchingOrderBookRequest>,
     ) -> Result<Response<MatchingOrderBookResponse>, Status> {
-        let engine = self.engine.lock().unwrap();
-        let (bids, asks) = engine.get_orderbook_depth();
-        let bids: Vec<MatchingPriceLevel> = bids
-            .into_iter()
-            .map(|(price, qty)| MatchingPriceLevel {
-                price: price.amount,
-                quantity: qty.amount,
-                scale: qty.scale,
-            })
-            .collect();
-        let asks: Vec<MatchingPriceLevel> = asks
-            .into_iter()
-            .map(|(price, qty)| MatchingPriceLevel {
-                price: price.amount,
-                quantity: qty.amount,
-                scale: qty.scale,
-            })
-            .collect();
-        Ok(Response::new(MatchingOrderBookResponse { bids, asks }))
+        let req = request.into_inner();
+        let depth = self
+            .router()?
+            .depth(MarketId(req.market_id), req.depth as usize)
+            .map_err(unknown_market)?;
+        let level = |(price, qty): (PriceTicks, QtyLots)| MatchingPriceLevel {
+            price_ticks: price.0,
+            quantity_lots: qty.0,
+        };
+        Ok(Response::new(MatchingOrderBookResponse {
+            market_id: req.market_id,
+            bids: depth.bids.into_iter().map(level).collect(),
+            asks: depth.asks.into_iter().map(level).collect(),
+        }))
     }
 
     async fn list_resting_orders(
         &self,
-        _request: Request<ListRestingOrdersRequest>,
+        request: Request<ListRestingOrdersRequest>,
     ) -> Result<Response<ListRestingOrdersResponse>, Status> {
-        let engine = self.engine.lock().unwrap();
-        let orders: Vec<RestingOrder> = engine
-            .list_resting_orders()
-            .into_iter()
-            .map(|o| {
-                let price = o.price.unwrap_or(scorpius_core::Money::new(0, 0));
-                let remaining = o.remaining();
-                RestingOrder {
-                    order_id: o.id.0.to_string(),
-                    user_id: o.user_id.0.to_string(),
-                    side: match o.side {
-                        scorpius_core::Side::Buy => 1,
-                        scorpius_core::Side::Sell => 2,
-                    },
-                    price: price.amount,
-                    price_scale: price.scale,
-                    quantity: o.quantity.amount,
-                    quantity_scale: o.quantity.scale,
-                    filled: o.filled.amount,
-                    filled_scale: o.filled.scale,
-                    remaining: remaining.amount,
-                    remaining_scale: remaining.scale,
-                    status: format!("{:?}", o.status),
-                }
-            })
-            .collect();
-        Ok(Response::new(ListRestingOrdersResponse { orders }))
+        let req = request.into_inner();
+        let orders = self
+            .router()?
+            .resting_orders(MarketId(req.market_id))
+            .map_err(unknown_market)?;
+        Ok(Response::new(ListRestingOrdersResponse {
+            orders: orders.iter().map(order_to_proto).collect(),
+        }))
     }
 }
-
-// crates/matching/src/lib.rs (add this line)
-// pub mod grpc;

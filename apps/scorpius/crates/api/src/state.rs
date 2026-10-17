@@ -1,5 +1,5 @@
-use std::sync::Arc;
 use ledger::balance_read_model::BalanceReadModel;
+use std::sync::Arc;
 
 /// Application state shared across all handlers
 #[derive(Clone)]

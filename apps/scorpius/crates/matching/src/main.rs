@@ -1,9 +1,12 @@
+//! Unsupported legacy binary; `matching-service` is the serving entry point.
+
 use std::net::SocketAddr;
 
 use tonic::transport::Server;
 
-use matching::engine::MatchingEngine;
 use matching::grpc::MatchingGrpcService;
+use matching::router::MarketRouter;
+use scorpius_core::MarketRegistry;
 
 use proto::generated::matching_service_server::MatchingServiceServer;
 
@@ -13,8 +16,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let addr: SocketAddr = "0.0.0.0:50051".parse()?;
 
-    let engine = MatchingEngine::new();
-    let service = MatchingGrpcService::new(engine);
+    let (registry, _) = MarketRegistry::load_from_env()?;
+    let service = MatchingGrpcService::new(MarketRouter::new(&registry));
 
     tracing::info!("Matching gRPC service listening on {}", addr);
 
@@ -25,12 +28,3 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     Ok(())
 }
-
-// Cargo.toml (crates/matching-service)
-// [dependencies]
-// tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
-// tonic = "0.11"
-// tracing = "0.1"
-// tracing-subscriber = "0.3"
-// matching = { path = "../matching" }
-// proto = { path = "../proto" }

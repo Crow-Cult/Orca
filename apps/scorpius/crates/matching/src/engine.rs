@@ -1,212 +1,293 @@
-use crate::orderbook::OrderBook;
-use scorpius_core::{Money, Order, OrderId, OrderStatus, Side, TradeId, UserId};
 use std::collections::HashMap;
 
-#[derive(Clone, Debug)]
+use scorpius_core::market_config::check_supported;
+use scorpius_core::{
+    AccountId, AtomicAmount, MarketConfig, MarketId, MarketTradeId, Order, OrderId, OrderStatus,
+    OrderType, PriceTicks, QtyLots, RejectCode, Side, TradeId,
+};
+
+use crate::orderbook::OrderBook;
+
+/// One match between a resting (maker) order and an incoming (taker) order.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trade {
-    pub trade_id: TradeId,
-    pub buy_order_id: OrderId,
-    pub sell_order_id: OrderId,
-    pub buyer_user_id: UserId,
-    pub seller_user_id: UserId,
-    pub price: Money,
-    pub quantity: Money,
+    pub trade_id: MarketTradeId,
+    pub maker_order_id: OrderId,
+    pub taker_order_id: OrderId,
+    pub buyer_account_id: AccountId,
+    pub seller_account_id: AccountId,
+    pub taker_side: Side,
+    /// Maker's price.
+    pub price: PriceTicks,
+    pub quantity: QtyLots,
+    /// Quote atomic units, from the market's `notional_unit`.
+    pub notional: AtomicAmount,
 }
 
-/// One matching engine per market
-pub struct MatchingEngine {
-    orderbook: OrderBook,
+impl Trade {
+    pub fn market_id(&self) -> MarketId {
+        self.trade_id.market_id
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CancelOutcome {
+    Cancelled {
+        order: Order,
+        cancelled: QtyLots,
+    },
+    /// Repeat of an earlier cancel: same final state, nothing released twice.
+    AlreadyCancelled {
+        order: Order,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CancelError {
+    pub code: RejectCode,
+    /// Present for `order_not_open`, so callers can report the final status.
+    pub order: Option<Order>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BookDepth {
+    pub bids: Vec<(PriceTicks, QtyLots)>,
+    pub asks: Vec<(PriceTicks, QtyLots)>,
+}
+
+/// The single matching writer for one market. Orders from other markets are
+/// rejected, so books never interact.
+#[derive(Debug)]
+pub struct MarketEngine {
+    config: MarketConfig,
+    book: OrderBook,
     orders: HashMap<OrderId, Order>,
-    next_trade_id: u64,
+    trades: Vec<Trade>,
+    fills_by_order: HashMap<OrderId, Vec<usize>>,
+    next_trade_seq: u64,
 }
 
-impl MatchingEngine {
-    pub fn new() -> Self {
+impl MarketEngine {
+    pub fn new(config: MarketConfig) -> Self {
         Self {
-            orderbook: OrderBook::new(),
+            config,
+            book: OrderBook::new(),
             orders: HashMap::new(),
-            next_trade_id: 1,
+            trades: Vec::new(),
+            fills_by_order: HashMap::new(),
+            next_trade_seq: 1,
         }
     }
 
-    pub fn place_order(&mut self, mut order: Order) -> Vec<Trade> {
+    pub fn config(&self) -> &MarketConfig {
+        &self.config
+    }
+
+    pub fn market_id(&self) -> MarketId {
+        self.config.market_id
+    }
+
+    /// Checks a command against this market's rules without mutating anything.
+    pub fn validate(&self, order_type: OrderType, order: &Order) -> Result<(), RejectCode> {
+        if order.market_id != self.config.market_id {
+            return Err(RejectCode::UnknownMarket);
+        }
+        self.config.ensure_accepting()?;
+        check_supported(order_type, order.time_in_force)?;
+        self.config
+            .validate_ticks(order.side, order.price, order.quantity)?;
+        Ok(())
+    }
+
+    /// Admits a validated limit GTC order, matches it with price-time priority
+    /// and rests any remainder.
+    pub fn place(&mut self, mut taker: Order) -> Result<Vec<Trade>, RejectCode> {
+        self.validate(OrderType::Limit, &taker)?;
+        if taker.config_version != self.config.config_version
+            || taker.filled.0 != 0
+            || taker.status != OrderStatus::New
+            || self.orders.contains_key(&taker.id)
+        {
+            return Err(RejectCode::InvalidRequest);
+        }
+        // Every fill price is within [min_price, max_price] and every fill
+        // quantity is at most the taker's, so this bounds every fill notional.
+        self.config
+            .notional(self.config.max_price, taker.quantity)
+            .map_err(|_| RejectCode::AmountOutOfRange)?;
+
+        let maker_side = match taker.side {
+            Side::Buy => Side::Sell,
+            Side::Sell => Side::Buy,
+        };
         let mut trades = Vec::new();
-        order.status = OrderStatus::New;
 
-        match order.side {
-            Side::Buy => self.match_buy(&mut order, &mut trades),
-            Side::Sell => self.match_sell(&mut order, &mut trades),
-        }
-
-        if order.remaining().amount > 0 && order.status != OrderStatus::Filled {
-            self.orderbook.add(&order);
-            self.orders.insert(order.id, order);
-        }
-
-        trades
-    }
-
-    fn match_buy(&mut self, order: &mut Order, trades: &mut Vec<Trade>) {
-        let limit_price = order.price.expect("limit orders only");
-
-        while let Some((best_price, queue)) = self.orderbook.best_ask_mut() {
-            if best_price > limit_price {
+        while taker.remaining().0 > 0 {
+            let Some((level_price, maker_id)) = self.book.best(maker_side) else {
+                break;
+            };
+            let crosses = match taker.side {
+                Side::Buy => level_price <= taker.price,
+                Side::Sell => level_price >= taker.price,
+            };
+            if !crosses {
                 break;
             }
+            let Some(maker) = self.orders.get_mut(&maker_id) else {
+                self.book.remove(maker_side, level_price, maker_id);
+                continue;
+            };
 
-            if let Some(mut resting) = queue.pop_front() {
-                let qty = std::cmp::min(order.remaining().amount, resting.remaining().amount);
-                let quantity = Money::new(qty, order.quantity.scale);
+            let quantity = QtyLots(taker.remaining().0.min(maker.remaining().0));
+            let notional = self
+                .config
+                .notional(level_price, quantity)
+                .map_err(|_| RejectCode::AmountOutOfRange)?;
+            let trade_seq = self.next_trade_seq;
+            self.next_trade_seq = trade_seq
+                .checked_add(1)
+                .ok_or(RejectCode::AmountOutOfRange)?;
 
-                order.filled = order.filled + quantity;
-                resting.filled = resting.filled + quantity;
+            maker.filled = QtyLots(maker.filled.0 + quantity.0);
+            maker.status = fill_status(maker);
+            if maker.status == OrderStatus::Filled {
+                self.book.remove(maker_side, level_price, maker_id);
+            }
+            taker.filled = QtyLots(taker.filled.0 + quantity.0);
+            taker.status = fill_status(&taker);
 
-                let resting_id = resting.id;
-                let trade = Trade {
-                    trade_id: TradeId(self.next_trade_id),
-                    buy_order_id: order.id,
-                    sell_order_id: resting_id,
-                    buyer_user_id: order.user_id,
-                    seller_user_id: resting.user_id,
-                    price: best_price,
-                    quantity,
-                };
-                self.next_trade_id += 1;
-                trades.push(trade);
+            let (buyer_account_id, seller_account_id) = match taker.side {
+                Side::Buy => (taker.account_id, maker.account_id),
+                Side::Sell => (maker.account_id, taker.account_id),
+            };
+            let trade = Trade {
+                trade_id: MarketTradeId {
+                    market_id: self.config.market_id,
+                    trade_seq: TradeId(trade_seq),
+                },
+                maker_order_id: maker_id,
+                taker_order_id: taker.id,
+                buyer_account_id,
+                seller_account_id,
+                taker_side: taker.side,
+                price: level_price,
+                quantity,
+                notional,
+            };
+            let index = self.trades.len();
+            self.trades.push(trade.clone());
+            self.fills_by_order.entry(maker_id).or_default().push(index);
+            self.fills_by_order.entry(taker.id).or_default().push(index);
+            trades.push(trade);
+        }
 
-                if resting.remaining().amount > 0 {
-                    queue.push_front(resting);
-                } else {
-                    // Resting order is fully filled - remove from orders map
-                    self.orders.remove(&resting_id);
-                    // If queue is now empty, remove the price level to avoid infinite loop
-                    if queue.is_empty() {
-                        self.orderbook.asks.remove(&best_price);
-                    }
-                }
+        if taker.remaining().0 > 0 {
+            self.book.push(taker.side, taker.price, taker.id);
+        }
+        self.orders.insert(taker.id, taker);
+        Ok(trades)
+    }
 
-                if order.remaining().amount == 0 {
-                    order.status = OrderStatus::Filled;
-                    return;
-                }
+    /// Cancels an open order owned by `account_id`. Another account's order is
+    /// indistinguishable from an unknown one.
+    pub fn cancel(
+        &mut self,
+        account_id: AccountId,
+        order_id: OrderId,
+    ) -> Result<CancelOutcome, CancelError> {
+        let not_found = CancelError {
+            code: RejectCode::OrderNotFound,
+            order: None,
+        };
+        self.config
+            .ensure_accepting()
+            .map_err(|code| CancelError { code, order: None })?;
+        let Some(order) = self.orders.get_mut(&order_id) else {
+            return Err(not_found);
+        };
+        if order.account_id != account_id {
+            return Err(not_found);
+        }
+        match order.status {
+            OrderStatus::Cancelled => Ok(CancelOutcome::AlreadyCancelled {
+                order: order.clone(),
+            }),
+            OrderStatus::Filled => Err(CancelError {
+                code: RejectCode::OrderNotOpen,
+                order: Some(order.clone()),
+            }),
+            OrderStatus::New | OrderStatus::PartiallyFilled => {
+                let cancelled = order.remaining();
+                self.book.remove(order.side, order.price, order_id);
+                order.status = OrderStatus::Cancelled;
+                Ok(CancelOutcome::Cancelled {
+                    order: order.clone(),
+                    cancelled,
+                })
+            }
+        }
+    }
+
+    /// The order and its fills, if it exists and belongs to `account_id`.
+    pub fn order_for(
+        &self,
+        account_id: AccountId,
+        order_id: OrderId,
+    ) -> Option<(Order, Vec<Trade>)> {
+        let order = self.orders.get(&order_id)?;
+        if order.account_id != account_id {
+            return None;
+        }
+        let fills = self
+            .fills_by_order
+            .get(&order_id)
+            .map(|indexes| indexes.iter().map(|i| self.trades[*i].clone()).collect())
+            .unwrap_or_default();
+        Some((order.clone(), fills))
+    }
+
+    /// Aggregated resting lots per price level, best first; `levels == 0`
+    /// returns every level.
+    pub fn depth(&self, levels: usize) -> BookDepth {
+        let aggregate = |side: Side| {
+            let all = self.book.levels(side).into_iter().map(|(price, ids)| {
+                let lots = ids
+                    .iter()
+                    .filter_map(|id| self.orders.get(id))
+                    .fold(0u64, |sum, o| sum.saturating_add(o.remaining().0));
+                (price, QtyLots(lots))
+            });
+            if levels == 0 {
+                all.collect()
             } else {
-                // Queue is empty, remove the price level and break
-                self.orderbook.asks.remove(&best_price);
-                break;
+                all.take(levels).collect()
             }
-        }
-
-        // Only set PartiallyFilled if there were actual fills
-        if order.filled.amount > 0 {
-            order.status = OrderStatus::PartiallyFilled;
-        }
-    }
-
-    fn match_sell(&mut self, order: &mut Order, trades: &mut Vec<Trade>) {
-        let limit_price = order.price.expect("limit orders only");
-
-        while let Some((best_price, queue)) = self.orderbook.best_bid_mut() {
-            if best_price < limit_price {
-                break;
-            }
-
-            if let Some(mut resting) = queue.pop_front() {
-                let qty = std::cmp::min(order.remaining().amount, resting.remaining().amount);
-                let quantity = Money::new(qty, order.quantity.scale);
-
-                order.filled = order.filled + quantity;
-                resting.filled = resting.filled + quantity;
-
-                let resting_id = resting.id;
-                let trade = Trade {
-                    trade_id: TradeId(self.next_trade_id),
-                    buy_order_id: resting_id,
-                    sell_order_id: order.id,
-                    buyer_user_id: resting.user_id,
-                    seller_user_id: order.user_id,
-                    price: best_price,
-                    quantity,
-                };
-                self.next_trade_id += 1;
-                trades.push(trade);
-
-                if resting.remaining().amount > 0 {
-                    queue.push_front(resting);
-                } else {
-                    // Resting order is fully filled - remove from orders map
-                    self.orders.remove(&resting_id);
-                    // If queue is now empty, remove the price level to avoid infinite loop
-                    if queue.is_empty() {
-                        self.orderbook.bids.remove(&best_price);
-                    }
-                }
-
-                if order.remaining().amount == 0 {
-                    order.status = OrderStatus::Filled;
-                    return;
-                }
-            } else {
-                // Queue is empty, remove the price level and break
-                self.orderbook.bids.remove(&best_price);
-                break;
-            }
-        }
-
-        // Only set PartiallyFilled if there were actual fills
-        if order.filled.amount > 0 {
-            order.status = OrderStatus::PartiallyFilled;
+        };
+        BookDepth {
+            bids: aggregate(Side::Buy),
+            asks: aggregate(Side::Sell),
         }
     }
 
-    pub fn cancel_order(&mut self, order_id: OrderId) -> bool {
-        if self.orders.contains_key(&order_id) {
-            self.orderbook.remove(order_id);
-            self.orders.remove(&order_id);
-            true
-        } else {
-            false
-        }
+    /// Resting orders in book priority order: bids best first, then asks.
+    pub fn resting_orders(&self) -> Vec<Order> {
+        [Side::Buy, Side::Sell]
+            .into_iter()
+            .flat_map(|side| self.book.levels(side))
+            .flat_map(|(_, ids)| ids)
+            .filter_map(|id| self.orders.get(&id).cloned())
+            .collect()
     }
 
-    pub fn get_order(&self, order_id: OrderId) -> Option<&Order> {
-        self.orders.get(&order_id)
+    pub fn trades(&self) -> &[Trade] {
+        &self.trades
     }
+}
 
-    /// Returns orderbook depth: bids and asks as (price, total_quantity_at_price).
-    /// Bids are descending (best bid first), asks ascending (best ask first).
-    pub fn get_orderbook_depth(&self) -> (Vec<(Money, Money)>, Vec<(Money, Money)>) {
-        let bids: Vec<(Money, Money)> = self
-            .orderbook
-            .bids
-            .iter()
-            .rev() // highest price first
-            .filter_map(|(price, queue)| {
-                let scale = queue.front()?.quantity.scale;
-                let total: i64 = queue.iter().map(|o| o.remaining().amount).sum();
-                if total <= 0 {
-                    return None;
-                }
-                Some((*price, Money::new(total, scale)))
-            })
-            .collect();
-        let asks: Vec<(Money, Money)> = self
-            .orderbook
-            .asks
-            .iter()
-            .filter_map(|(price, queue)| {
-                let scale = queue.front()?.quantity.scale;
-                let total: i64 = queue.iter().map(|o| o.remaining().amount).sum();
-                if total <= 0 {
-                    return None;
-                }
-                Some((*price, Money::new(total, scale)))
-            })
-            .collect();
-        (bids, asks)
-    }
-
-    /// Returns all resting orders (on the book). Clone for read-only snapshot.
-    pub fn list_resting_orders(&self) -> Vec<Order> {
-        self.orders.values().cloned().collect()
+fn fill_status(order: &Order) -> OrderStatus {
+    if order.remaining().0 == 0 {
+        OrderStatus::Filled
+    } else {
+        OrderStatus::PartiallyFilled
     }
 }

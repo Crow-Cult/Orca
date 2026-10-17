@@ -203,7 +203,12 @@ impl OrderReadModel {
         let max_scale = a.scale.max(b.scale);
         let a_normalized = self.normalize_money(a, max_scale);
         let b_normalized = self.normalize_money(b, max_scale);
-        Money::new(a_normalized.amount + b_normalized.amount, max_scale)
+        a_normalized.checked_add(b_normalized).unwrap_or_else(|_| {
+            Money::new(
+                a_normalized.amount.saturating_add(b_normalized.amount),
+                max_scale,
+            )
+        })
     }
 
     /// Normalize money to a specific scale
@@ -212,14 +217,17 @@ impl OrderReadModel {
             money
         } else if money.scale < target_scale {
             let scale_diff = target_scale - money.scale;
-            Money::new(money.amount * 10i64.pow(scale_diff), target_scale)
+            let factor = 10i64.saturating_pow(scale_diff);
+            Money::new(money.amount.saturating_mul(factor), target_scale)
         } else {
             let scale_diff = money.scale - target_scale;
-            Money::new(money.amount / 10i64.pow(scale_diff), target_scale)
+            let factor = 10i64.saturating_pow(scale_diff);
+            Money::new(money.amount / factor.max(1), target_scale)
         }
     }
 
     /// Upsert an order snapshot
+    #[allow(clippy::too_many_arguments)]
     async fn upsert_order(
         &self,
         order_id: OrderId,
@@ -345,7 +353,7 @@ impl OrderReadModel {
         .bind(rejection_reason.as_deref())
         .bind(timestamp_ns)
         .bind(timestamp_ns) // updated_at_ns same as created_at_ns for new orders
-        .bind(&event_uuid)
+        .bind(event_uuid)
         .bind(sequence as i64)
         .execute(self.pool.as_ref())
         .await
@@ -355,6 +363,7 @@ impl OrderReadModel {
     }
 
     /// Update order fill information
+    #[allow(clippy::too_many_arguments)]
     async fn update_order_fill(
         &self,
         order_id: OrderId,
@@ -425,7 +434,7 @@ impl OrderReadModel {
         .bind(total_quantity.scale as i32)
         .bind(status_str)
         .bind(timestamp_ns)
-        .bind(&event_uuid)
+        .bind(event_uuid)
         .bind(sequence as i64)
         .bind(order_id.0 as i64)
         .execute(&mut *tx)
@@ -733,7 +742,7 @@ impl OrderReadModel {
 
         Ok(OrderSnapshot {
             order_id: OrderId(row.get::<i64, _>("order_id") as u64),
-            market_id: MarketId(row.get::<i64, _>("market_id") as u64),
+            market_id: MarketId(row.get::<i64, _>("market_id") as u32),
             user_id: UserId(row.get::<i64, _>("user_id") as u64),
             side,
             order_type,

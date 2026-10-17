@@ -1,302 +1,336 @@
-//! Integration tests for matching engine
-//!
-//! These tests verify the matching engine functionality independently
-//! (without event persistence, which will be added later)
+//! Two-market isolation, ID lifecycle, replay determinism, and the shared
+//! SOL/USDC fill-notional fixture. Persistence across process restart is
+//! owned by M1-E03-T01; these tests prove in-process determinism only.
 
-use matching::engine::MatchingEngine;
-use scorpius_core::{MarketId, Money, Order, OrderId, OrderStatus, OrderType, Side, UserId};
+use matching::router::{MarketRouter, PlaceCommand};
+use matching::{CancelOutcome, Trade};
+use scorpius_core::{
+    AccountId, ClientOrderId, MarketId, MarketRegistry, OrderStatus, OrderType, PriceTicks,
+    QtyLots, RejectCode, Side, TimeInForce,
+};
+use serde_json::Value;
 
-fn money(amount: i64) -> Money {
-    Money::new(amount, 2)
-}
+const SOL_USDC: MarketId = MarketId(2);
+const TEST_USDC: MarketId = MarketId(9001);
+const ALICE: AccountId = AccountId(1);
+const BOB: AccountId = AccountId(2);
+const CAROL: AccountId = AccountId(3);
 
-#[test]
-fn test_matching_engine_basic_order_placement() {
-    let mut engine = MatchingEngine::new();
-
-    let order = Order {
-        id: OrderId(1),
-        user_id: UserId(1001),
-        market_id: MarketId(1),
-        side: Side::Buy,
-        order_type: OrderType::Limit,
-        price: Some(money(10000)), // 100.00
-        quantity: money(10),       // 0.10
-        filled: money(0),
-        status: OrderStatus::New,
-    };
-
-    let trades = engine.place_order(order.clone());
-
-    // No matches, order should be on the book
-    assert_eq!(trades.len(), 0);
-
-    // Verify order is stored (only if not fully filled)
-    let stored_order = engine.get_order(order.id);
-    assert!(
-        stored_order.is_some(),
-        "Order should be stored when not filled"
+fn two_markets() -> MarketRegistry {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/two_markets.toml"
     );
-    let stored = stored_order.unwrap();
-    assert_eq!(stored.status, OrderStatus::New);
-    assert_eq!(stored.remaining().amount, 10);
+    MarketRegistry::load(std::path::Path::new(path)).expect("test-only two-market config")
 }
 
-#[test]
-fn test_matching_engine_buy_sell_match() {
-    let mut engine = MatchingEngine::new();
+fn router() -> MarketRouter {
+    MarketRouter::new(&two_markets())
+}
 
-    // Place sell order first
-    let sell_order = Order {
-        id: OrderId(1),
-        user_id: UserId(1001),
-        market_id: MarketId(1),
-        side: Side::Sell,
+fn cid(s: &str) -> ClientOrderId {
+    ClientOrderId::parse(s).unwrap()
+}
+
+fn cmd(
+    account: AccountId,
+    client: &str,
+    market: MarketId,
+    side: Side,
+    price: u64,
+    lots: u64,
+) -> PlaceCommand {
+    PlaceCommand {
+        account_id: account,
+        client_order_id: cid(client),
+        market_id: market,
+        side,
         order_type: OrderType::Limit,
-        price: Some(money(10000)), // 100.00
-        quantity: money(10),       // 0.10
-        filled: money(0),
-        status: OrderStatus::New,
-    };
+        time_in_force: TimeInForce::Gtc,
+        price: PriceTicks(price),
+        quantity: QtyLots(lots),
+    }
+}
 
-    engine.place_order(sell_order);
-
-    // Place buy order that matches
-    let buy_order = Order {
-        id: OrderId(2),
-        user_id: UserId(1002),
-        market_id: MarketId(1),
-        side: Side::Buy,
-        order_type: OrderType::Limit,
-        price: Some(money(10000)), // 100.00 (matches)
-        quantity: money(10),       // 0.10 (matches)
-        filled: money(0),
-        status: OrderStatus::New,
-    };
-
-    let trades = engine.place_order(buy_order.clone());
-
-    // Should have one trade
-    assert_eq!(trades.len(), 1);
-    let trade = &trades[0];
-    assert_eq!(trade.quantity.amount, 10);
-    assert_eq!(trade.price.amount, 10000);
-    assert_eq!(trade.buy_order_id, OrderId(2));
-    assert_eq!(trade.sell_order_id, OrderId(1));
-
-    // Buy order should be filled (and removed from orders map)
-    let stored_buy = engine.get_order(OrderId(2));
-    // Note: Fully filled orders are removed from the orders map
-    // They're only kept if partially filled or new
-    assert!(
-        stored_buy.is_none(),
-        "Filled orders are removed from the map"
+fn fixture() -> Value {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../core/tests/fixtures/sol_usdc_examples.json"
     );
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
 
-    // Sell order should be filled (and removed)
-    let stored_sell = engine.get_order(OrderId(1));
-    assert!(
-        stored_sell.is_none(),
-        "Filled orders are removed from the map"
+fn trade_ids(trades: &[Trade]) -> Vec<String> {
+    trades.iter().map(|t| t.trade_id.to_string()).collect()
+}
+
+#[test]
+fn crossing_orders_in_different_markets_never_match() {
+    let mut r = router();
+    let sell = r
+        .place(cmd(ALICE, "a-s", SOL_USDC, Side::Sell, 6_500_000, 150))
+        .unwrap();
+    assert!(sell.trades.is_empty());
+    let buy = r
+        .place(cmd(BOB, "b-b", TEST_USDC, Side::Buy, 6_500_000, 150))
+        .unwrap();
+    assert!(buy.trades.is_empty(), "books must not interact: {buy:?}");
+
+    let sol = r.depth(SOL_USDC, 0).unwrap();
+    let test = r.depth(TEST_USDC, 0).unwrap();
+    assert!(sol.bids.is_empty());
+    assert_eq!(sol.asks, vec![(PriceTicks(6_500_000), QtyLots(150))]);
+    assert_eq!(test.bids, vec![(PriceTicks(6_500_000), QtyLots(150))]);
+    assert!(test.asks.is_empty());
+
+    let sol_rest: Vec<_> = r
+        .resting_orders(SOL_USDC)
+        .unwrap()
+        .into_iter()
+        .map(|o| o.id)
+        .collect();
+    let test_rest: Vec<_> = r
+        .resting_orders(TEST_USDC)
+        .unwrap()
+        .into_iter()
+        .map(|o| o.id)
+        .collect();
+    assert_eq!(sol_rest, vec![sell.order.id]);
+    assert_eq!(test_rest, vec![buy.order.id]);
+    assert_ne!(sell.order.id, buy.order.id);
+}
+
+#[test]
+fn cancel_with_wrong_market_or_account_is_not_found() {
+    let mut r = router();
+    let placed = r
+        .place(cmd(ALICE, "a-s", SOL_USDC, Side::Sell, 6_500_000, 150))
+        .unwrap();
+    let id = placed.order.id;
+
+    assert_eq!(
+        r.cancel(ALICE, TEST_USDC, id).unwrap_err().code,
+        RejectCode::OrderNotFound
     );
-}
-
-#[test]
-fn test_matching_engine_partial_fill() {
-    let mut engine = MatchingEngine::new();
-
-    // Place sell order for 5 units
-    let sell_order = Order {
-        id: OrderId(1),
-        user_id: UserId(1001),
-        market_id: MarketId(1),
-        side: Side::Sell,
-        order_type: OrderType::Limit,
-        price: Some(money(10000)),
-        quantity: money(5), // 0.05
-        filled: money(0),
-        status: OrderStatus::New,
-    };
-
-    engine.place_order(sell_order);
-
-    // Place buy order for 10 units (should partially fill)
-    let buy_order = Order {
-        id: OrderId(2),
-        user_id: UserId(1002),
-        market_id: MarketId(1),
-        side: Side::Buy,
-        order_type: OrderType::Limit,
-        price: Some(money(10000)),
-        quantity: money(10), // 0.10
-        filled: money(0),
-        status: OrderStatus::New,
-    };
-
-    let trades = engine.place_order(buy_order.clone());
-
-    // Should have one trade for 5 units
-    assert_eq!(trades.len(), 1);
-    assert_eq!(trades[0].quantity.amount, 5);
-
-    // Sell order should be filled (and removed from orders map)
-    let stored_sell = engine.get_order(OrderId(1));
-    assert!(stored_sell.is_none(), "Filled sell order is removed");
-
-    // Buy order should be partially filled (still in map)
-    let stored_buy = engine.get_order(OrderId(2));
-    assert!(
-        stored_buy.is_some(),
-        "Partially filled order should still be in map"
+    assert_eq!(
+        r.cancel(BOB, SOL_USDC, id).unwrap_err().code,
+        RejectCode::OrderNotFound
     );
-    let buy = stored_buy.unwrap();
-    assert_eq!(buy.status, OrderStatus::PartiallyFilled);
-    assert_eq!(buy.filled.amount, 5);
-    assert_eq!(buy.remaining().amount, 5);
-}
-
-#[test]
-fn test_matching_engine_price_priority() {
-    let mut engine = MatchingEngine::new();
-
-    // Place multiple sell orders at different prices
-    let sell1 = Order {
-        id: OrderId(1),
-        user_id: UserId(1001),
-        market_id: MarketId(1),
-        side: Side::Sell,
-        order_type: OrderType::Limit,
-        price: Some(money(10200)), // Higher price
-        quantity: money(10),
-        filled: money(0),
-        status: OrderStatus::New,
-    };
-
-    let sell2 = Order {
-        id: OrderId(2),
-        user_id: UserId(1002),
-        market_id: MarketId(1),
-        side: Side::Sell,
-        order_type: OrderType::Limit,
-        price: Some(money(10000)), // Lower price (should match first)
-        quantity: money(10),
-        filled: money(0),
-        status: OrderStatus::New,
-    };
-
-    engine.place_order(sell1);
-    engine.place_order(sell2);
-
-    // Place buy order at 10100 (should match sell2 at 10000 first)
-    let buy_order = Order {
-        id: OrderId(3),
-        user_id: UserId(1003),
-        market_id: MarketId(1),
-        side: Side::Buy,
-        order_type: OrderType::Limit,
-        price: Some(money(10100)),
-        quantity: money(10),
-        filled: money(0),
-        status: OrderStatus::New,
-    };
-
-    let trades = engine.place_order(buy_order);
-
-    // Should match with sell2 (lower price)
-    assert_eq!(trades.len(), 1);
-    assert_eq!(trades[0].sell_order_id, OrderId(2));
-    assert_eq!(trades[0].price.amount, 10000); // Matched at sell2's price
-}
-
-#[test]
-fn test_matching_engine_cancel_order() {
-    let mut engine = MatchingEngine::new();
-
-    let order = Order {
-        id: OrderId(1),
-        user_id: UserId(1001),
-        market_id: MarketId(1),
-        side: Side::Buy,
-        order_type: OrderType::Limit,
-        price: Some(money(10000)),
-        quantity: money(10),
-        filled: money(0),
-        status: OrderStatus::New,
-    };
-
-    engine.place_order(order.clone());
-
-    // Verify order exists
-    assert!(engine.get_order(OrderId(1)).is_some());
-
-    // Cancel order
-    let success = engine.cancel_order(OrderId(1));
-    assert!(success);
-
-    // Verify order is cancelled (removed from map)
-    let cancelled = engine.get_order(OrderId(1));
-    assert!(
-        cancelled.is_none(),
-        "Cancelled orders are removed from the map"
+    assert_eq!(
+        r.cancel(ALICE, MarketId(999), id).unwrap_err().code,
+        RejectCode::UnknownMarket
     );
 
-    // Try to cancel again (should fail - order doesn't exist)
-    let success2 = engine.cancel_order(OrderId(1));
-    assert!(!success2); // Order doesn't exist anymore
+    match r.cancel(ALICE, SOL_USDC, id).unwrap() {
+        CancelOutcome::Cancelled { order, cancelled } => {
+            assert_eq!(order.status, OrderStatus::Cancelled);
+            assert_eq!(cancelled, QtyLots(150));
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    assert!(r.depth(SOL_USDC, 0).unwrap().asks.is_empty());
 }
 
 #[test]
-fn test_matching_engine_multiple_trades_same_order() {
-    let mut engine = MatchingEngine::new();
+fn trade_ids_are_per_market_and_never_collide() {
+    let mut r = router();
+    r.place(cmd(ALICE, "a-s2", SOL_USDC, Side::Sell, 6_500_000, 150))
+        .unwrap();
+    r.place(cmd(ALICE, "a-s9", TEST_USDC, Side::Sell, 6_500_000, 150))
+        .unwrap();
+    let sol = r
+        .place(cmd(BOB, "b-b2", SOL_USDC, Side::Buy, 6_500_000, 150))
+        .unwrap();
+    let test = r
+        .place(cmd(BOB, "b-b9", TEST_USDC, Side::Buy, 6_500_000, 150))
+        .unwrap();
+    assert_eq!(trade_ids(&sol.trades), vec!["2-1"]);
+    assert_eq!(trade_ids(&test.trades), vec!["9001-1"]);
+    assert_ne!(sol.trades[0].trade_id, test.trades[0].trade_id);
+}
 
-    // Place multiple sell orders
-    for i in 1..=3 {
-        let sell = Order {
-            id: OrderId(i),
-            user_id: UserId(1000 + i),
-            market_id: MarketId(1),
-            side: Side::Sell,
-            order_type: OrderType::Limit,
-            price: Some(money(10000)),
-            quantity: money(5),
-            filled: money(0),
-            status: OrderStatus::New,
-        };
-        engine.place_order(sell);
+#[test]
+fn unknown_and_halted_markets_are_rejected_before_id_allocation() {
+    let mut r = router();
+    let unknown = r.place(cmd(ALICE, "x-1", MarketId(999), Side::Buy, 6_500_000, 150));
+    assert_eq!(unknown.unwrap_err().code, RejectCode::UnknownMarket);
+
+    let first = r
+        .place(cmd(ALICE, "a-1", SOL_USDC, Side::Sell, 6_500_000, 150))
+        .unwrap();
+    assert_eq!(first.order.id.0, 1);
+}
+
+#[test]
+fn id_lifecycle_place_partial_status_retry_cancel() {
+    let mut r = router();
+    let sell = r
+        .place(cmd(ALICE, "a-s", SOL_USDC, Side::Sell, 6_500_000, 100))
+        .unwrap();
+    let buy = r
+        .place(cmd(BOB, "b-b", SOL_USDC, Side::Buy, 6_500_000, 150))
+        .unwrap();
+    assert_eq!(buy.order.status, OrderStatus::PartiallyFilled);
+    assert_eq!(buy.order.filled, QtyLots(100));
+    assert_eq!(buy.order.id.0, 2);
+
+    let (status, fills) = r.order(BOB, buy.order.id).unwrap();
+    assert_eq!(status.status, OrderStatus::PartiallyFilled);
+    assert_eq!(fills.len(), 1);
+    assert_eq!(fills[0].trade_id.to_string(), "2-1");
+    assert!(r.order(ALICE, buy.order.id).is_none());
+
+    let replay = r
+        .place(cmd(BOB, "b-b", SOL_USDC, Side::Buy, 6_500_000, 150))
+        .unwrap();
+    assert!(replay.replayed);
+    assert_eq!(replay.order.id, buy.order.id);
+    assert_eq!(replay.trades.len(), 1);
+
+    let conflict = r
+        .place(cmd(BOB, "b-b", SOL_USDC, Side::Buy, 6_500_000, 200))
+        .unwrap_err();
+    assert_eq!(conflict.code, RejectCode::IdempotencyConflict);
+    assert_eq!(conflict.order_id, Some(buy.order.id));
+
+    match r.cancel(BOB, SOL_USDC, buy.order.id).unwrap() {
+        CancelOutcome::Cancelled { order, cancelled } => {
+            assert_eq!(order.status, OrderStatus::Cancelled);
+            assert_eq!(cancelled, QtyLots(50));
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    let (final_order, _) = r.order(BOB, buy.order.id).unwrap();
+    assert_eq!(final_order.status, OrderStatus::Cancelled);
+    assert_eq!(final_order.filled, QtyLots(100));
+    assert_eq!(sell.order.id.0, 1);
+}
+
+#[test]
+fn replaying_the_same_commands_yields_identical_ids_and_books() {
+    #[derive(Debug, PartialEq, Eq)]
+    struct Snapshot {
+        order_ids: Vec<u64>,
+        trades: Vec<String>,
+        sol_bids: Vec<(u64, u64)>,
+        test_asks: Vec<(u64, u64)>,
     }
 
-    // Place one large buy order that should match all three
-    let buy_order = Order {
-        id: OrderId(10),
-        user_id: UserId(2000),
-        market_id: MarketId(1),
-        side: Side::Buy,
-        order_type: OrderType::Limit,
-        price: Some(money(10000)),
-        quantity: money(20), // More than any single sell order
-        filled: money(0),
-        status: OrderStatus::New,
-    };
-
-    let trades = engine.place_order(buy_order.clone());
-
-    // Should have 3 trades (one for each sell order)
-    assert_eq!(trades.len(), 3);
-
-    // All sell orders should be filled (and removed from map)
-    for i in 1..=3 {
-        let order = engine.get_order(OrderId(i));
-        assert!(order.is_none(), "Filled sell orders are removed");
+    fn run(r: &mut MarketRouter) -> Snapshot {
+        let commands = [
+            cmd(ALICE, "a-s2", SOL_USDC, Side::Sell, 6_499_000, 100),
+            cmd(BOB, "b-b2", SOL_USDC, Side::Buy, 6_500_000, 150),
+            cmd(CAROL, "c-s9", TEST_USDC, Side::Sell, 6_500_000, 150),
+            cmd(ALICE, "a-b9", TEST_USDC, Side::Buy, 6_500_000, 150),
+        ];
+        let mut order_ids = Vec::new();
+        let mut trades = Vec::new();
+        for command in commands {
+            let outcome = r.place(command).unwrap();
+            order_ids.push(outcome.order.id.0);
+            trades.extend(trade_ids(&outcome.trades));
+        }
+        let sol_depth: Vec<_> = r
+            .depth(SOL_USDC, 0)
+            .unwrap()
+            .bids
+            .into_iter()
+            .map(|(p, q)| (p.0, q.0))
+            .collect();
+        let test_depth: Vec<_> = r
+            .depth(TEST_USDC, 0)
+            .unwrap()
+            .asks
+            .into_iter()
+            .map(|(p, q)| (p.0, q.0))
+            .collect();
+        Snapshot {
+            order_ids,
+            trades,
+            sol_bids: sol_depth,
+            test_asks: test_depth,
+        }
     }
 
-    // Buy order should be partially filled (15 out of 20) - still in map
-    let buy = engine.get_order(OrderId(10));
-    assert!(
-        buy.is_some(),
-        "Partially filled buy order should still be in map"
+    let a = run(&mut router());
+    let b = run(&mut router());
+    assert_eq!(a, b);
+    assert_eq!(a.order_ids, vec![1, 2, 3, 4]);
+    assert_eq!(a.trades, vec!["2-1", "9001-1"]);
+}
+
+#[test]
+fn example_7_2_fill_notionals_from_shared_fixture() {
+    let f = fixture();
+    let mut r = router();
+    let sell = &f["valid_limit_sell"];
+    r.place(cmd(
+        ALICE,
+        sell["request"]["client_order_id"].as_str().unwrap(),
+        SOL_USDC,
+        Side::Sell,
+        sell["price_ticks"].as_u64().unwrap(),
+        sell["quantity_lots"].as_u64().unwrap(),
+    ))
+    .unwrap();
+
+    let buy = &f["valid_limit_buy"];
+    let first = r
+        .place(cmd(
+            BOB,
+            buy["request"]["client_order_id"].as_str().unwrap(),
+            SOL_USDC,
+            Side::Buy,
+            buy["price_ticks"].as_u64().unwrap(),
+            buy["quantity_lots"].as_u64().unwrap(),
+        ))
+        .unwrap();
+    let fill_1 = &f["fills"][0];
+    assert_eq!(first.trades.len(), 1);
+    assert_eq!(
+        first.trades[0].price.0,
+        fill_1["price_ticks"].as_u64().unwrap()
     );
-    let buy_order = buy.unwrap();
-    assert_eq!(buy_order.status, OrderStatus::PartiallyFilled);
-    assert_eq!(buy_order.filled.amount, 15);
-    assert_eq!(buy_order.remaining().amount, 5);
+    assert_eq!(
+        first.trades[0].quantity.0,
+        fill_1["quantity_lots"].as_u64().unwrap()
+    );
+    assert_eq!(
+        first.trades[0].notional.0,
+        fill_1["notional"].as_i64().unwrap()
+    );
+    assert_eq!(first.order.status, OrderStatus::PartiallyFilled);
+    assert_eq!(
+        first.order.remaining().0,
+        buy["quantity_lots"].as_u64().unwrap() - fill_1["quantity_lots"].as_u64().unwrap()
+    );
+
+    let remainder = first.order.remaining().0;
+    let second = r
+        .place(cmd(
+            CAROL,
+            "c-s",
+            SOL_USDC,
+            Side::Sell,
+            buy["price_ticks"].as_u64().unwrap(),
+            remainder,
+        ))
+        .unwrap();
+    let fill_2 = &f["fills"][1];
+    assert_eq!(
+        second.trades[0].price.0,
+        fill_2["price_ticks"].as_u64().unwrap()
+    );
+    assert_eq!(
+        second.trades[0].quantity.0,
+        fill_2["quantity_lots"].as_u64().unwrap()
+    );
+    assert_eq!(
+        second.trades[0].notional.0,
+        fill_2["notional"].as_i64().unwrap()
+    );
+    let (bob, fills) = r.order(BOB, first.order.id).unwrap();
+    assert_eq!(bob.status, OrderStatus::Filled);
+    assert_eq!(fills.len(), 2);
+    assert_eq!(trade_ids(&fills), vec!["2-1", "2-2"]);
 }

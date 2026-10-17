@@ -1,0 +1,74 @@
+
+=== no identity ===
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+content-length: 27
+date: Sat, 17 Oct 2026 09:45:16 GMT
+
+status:401
+
+
+=== unknown field user_id ===
+HTTP/1.1 400 Bad Request
+content-type: application/json
+content-length: 252
+date: Sat, 17 Oct 2026 09:45:16 GMT
+
+{"error":"invalid_request","message":"Failed to deserialize the JSON body into the target type: user_id: unknown field `user_id`, expected one of `market_id`, `client_order_id`, `side`, `type`, `time_in_force`, `price`, `quantity` at line 1 column 10"}
+
+=== deposit USDC ===
+HTTP/1.1 200 OK
+content-type: application/json
+content-length: 78
+date: Sat, 17 Oct 2026 09:45:16 GMT
+
+{"success":true,"reason":"","credited":{"asset_id":4,"amount":"10000.000000"}}
+
+=== place 7.1 ===
+HTTP/1.1 201 Created
+content-type: application/json
+content-length: 297
+date: Sat, 17 Oct 2026 09:45:16 GMT
+
+{"order_id":"1","client_order_id":"a-0001","market_id":2,"status":"open","side":"buy","type":"limit","time_in_force":"gtc","price":"65000.00","quantity":"0.0150","filled_quantity":"0.0000","remaining_quantity":"0.0150","config_version":1,"reserved":{"asset_id":4,"amount":"975.682501"},"fills":[]}
+
+=== replay 7.1 ===
+HTTP/1.1 201 Created
+content-type: application/json
+idempotent-replayed: true
+content-length: 297
+date: Sat, 17 Oct 2026 09:45:16 GMT
+
+{"order_id":"1","client_order_id":"a-0001","market_id":2,"status":"open","side":"buy","type":"limit","time_in_force":"gtc","price":"65000.00","quantity":"0.0150","filled_quantity":"0.0000","remaining_quantity":"0.0150","config_version":1,"reserved":{"asset_id":4,"amount":"975.682501"},"fills":[]}
+
+=== conflict quantity ===
+HTTP/1.1 409 Conflict
+content-type: application/json
+content-length: 47
+date: Sat, 17 Oct 2026 09:45:16 GMT
+
+{"error":"idempotency_conflict","order_id":"1"}
+
+=== ledger ===
+HTTP/1.1 200 OK
+content-type: application/json
+content-length: 138
+date: Sat, 17 Oct 2026 09:45:16 GMT
+
+{"balances":[{"user_id":"1","asset":"USDC","available_amount":9024317499,"available_scale":6,"locked_amount":975682501,"locked_scale":6}]}
+
+=== get order ===
+HTTP/1.1 200 OK
+content-type: application/json
+content-length: 249
+date: Sat, 17 Oct 2026 09:45:16 GMT
+
+{"order_id":"1","client_order_id":"a-0001","market_id":2,"status":"open","side":"buy","type":"limit","time_in_force":"gtc","price":"65000.00","quantity":"0.0150","filled_quantity":"0.0000","remaining_quantity":"0.0150","config_version":1,"fills":[]}
+
+=== other account get ===
+HTTP/1.1 404 Not Found
+content-type: application/json
+content-length: 27
+date: Sat, 17 Oct 2026 09:45:16 GMT
+
+{"error":"order_not_found"}

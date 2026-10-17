@@ -1,0 +1,37 @@
+# Authoritative market configuration (docs/specs/markets-money-identity.md, section 3).
+# Parameters: DR-0014 (decimals, tick, lot, minimum notional), DR-0016 (price bounds,
+# maximum order size), DR-0007/DR-0015 (fees in USDC, cumulative ceiling).
+# IDs are never reused: assets 1-2 and market 1 belong to the retired BTC/USDT design.
+# Services refuse to start if this file fails validation. Override the path with
+# SCORPIUS_MARKETS_CONFIG.
+
+[[assets]]
+asset_id = 3
+symbol = "SOL"
+decimals = 9
+
+[[assets]]
+asset_id = 4
+symbol = "USDC"
+decimals = 6
+
+[[fee_schedules]]
+fee_schedule_id = 1
+fee_asset_id = 4
+maker_fee_ppm = 400
+taker_fee_ppm = 700
+
+[[markets]]
+market_id = 2
+symbol = "SOL/USDC"
+config_version = 1
+status = "active"
+base_asset_id = 3
+quote_asset_id = 4
+tick_size = "0.01"
+lot_size = "0.0001"
+min_price = "1.00"
+max_price = "10000000.00"
+max_quantity = "1000.0000"
+min_notional = "10.000000"
+fee_schedule_id = 1

@@ -19,16 +19,16 @@ echo "Ledger ($LEDGER):"
 grpcurl -plaintext "$LEDGER" list 2>/dev/null || true
 echo ""
 
-echo "=== Matching (OME) – PlaceOrder (market_id must be BASE/QUOTE, e.g. BTC/USDT) ==="
+echo "=== Matching (OME) – PlaceOrder (market_id 2 SOL/USDC; ticks/lots) ==="
 grpcurl -plaintext -d '{
-  "order_id": "manual-order-1",
-  "user_id": "1001",
-  "market_id": "BTC/USDT",
+  "account_id": 1,
+  "client_order_id": "manual-order-1",
+  "market_id": 2,
   "side": "BUY",
   "order_type": "LIMIT",
-  "price": 50000,
-  "quantity": 1000,
-  "scale": 8
+  "time_in_force": "GTC",
+  "price_ticks": 6500000,
+  "quantity_lots": 150
 }' "$MATCHING" exchange.matching.MatchingService/PlaceOrder
 echo ""
 

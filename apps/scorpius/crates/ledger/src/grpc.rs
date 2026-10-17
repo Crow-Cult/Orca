@@ -78,7 +78,7 @@ impl LedgerService for LedgerGrpcService {
             base,
             quote,
         ) {
-            Ok(_) =>         Ok(Response::new(SettleTradeResponse { success: true })),
+            Ok(_) => Ok(Response::new(SettleTradeResponse { success: true })),
             Err(_) => Ok(Response::new(SettleTradeResponse { success: false })),
         }
     }

@@ -53,9 +53,20 @@ cargo run --package api                # HTTP :8081, needs DATABASE_URL
 | `GATEWAY_LISTEN_ADDR` | `0.0.0.0:8080` | gateway-service |
 | `MATCHING_GRPC_URL` | `http://127.0.0.1:50051` | gateway-service |
 | `LEDGER_GRPC_URL` | `http://127.0.0.1:50052` | gateway-service |
+| `SCORPIUS_MARKETS_CONFIG` | `apps/scorpius/config/markets.toml` | matching-service, gateway-service |
+| `SCORPIUS_TRUSTED_TEST_IDENTITY` | unset (401 on account routes) | gateway-service; set to `1` only on a developer machine |
 | `API_LISTEN_ADDR` | `0.0.0.0:8081` | api |
 | `DATABASE_URL` | `postgresql://localhost/scorpius` in `api` (set it explicitly) | api, tests, scripts |
 | `RUST_LOG` | unset | all |
+
+Place-order bodies use decimal strings and a numeric `market_id` (SOL/USDC is `2`). They must not include `user_id` or `account_id`. With `SCORPIUS_TRUSTED_TEST_IDENTITY=1`, send `x-scorpius-test-subject: <subject>`. Example 7.1 from the money contract:
+
+```bash
+curl -s -X POST http://localhost:8080/orders \
+  -H "Content-Type: application/json" \
+  -H "x-scorpius-test-subject: user-a" \
+  -d '{"market_id":2,"client_order_id":"a-0001","side":"buy","type":"limit","time_in_force":"gtc","price":"65000.00","quantity":"0.0150"}'
+```
 
 Do not run `cargo run --package matching`, `gateway`, `app` or `market-data`. They are duplicates or placeholders (see the runtime map).
 

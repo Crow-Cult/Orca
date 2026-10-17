@@ -1,0 +1,53 @@
+# Test-only configuration: SOL/USDC (market 2) plus a synthetic second market
+# (9001, TEST/USDC) used to prove isolation. Never loaded by a serving binary.
+
+[[assets]]
+asset_id = 3
+symbol = "SOL"
+decimals = 9
+
+[[assets]]
+asset_id = 4
+symbol = "USDC"
+decimals = 6
+
+[[assets]]
+asset_id = 9001
+symbol = "TEST"
+decimals = 9
+
+[[fee_schedules]]
+fee_schedule_id = 1
+fee_asset_id = 4
+maker_fee_ppm = 400
+taker_fee_ppm = 700
+
+[[markets]]
+market_id = 2
+symbol = "SOL/USDC"
+config_version = 1
+status = "active"
+base_asset_id = 3
+quote_asset_id = 4
+tick_size = "0.01"
+lot_size = "0.0001"
+min_price = "1.00"
+max_price = "10000000.00"
+max_quantity = "1000.0000"
+min_notional = "10.000000"
+fee_schedule_id = 1
+
+[[markets]]
+market_id = 9001
+symbol = "TEST/USDC"
+config_version = 1
+status = "active"
+base_asset_id = 9001
+quote_asset_id = 4
+tick_size = "0.01"
+lot_size = "0.0001"
+min_price = "1.00"
+max_price = "10000000.00"
+max_quantity = "1000.0000"
+min_notional = "10.000000"
+fee_schedule_id = 1

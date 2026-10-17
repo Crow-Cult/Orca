@@ -1,0 +1,8 @@
+   Compiling proto v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/proto)
+   Compiling scorpius_core v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/core)
+   Compiling gateway-service v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/gateway-service)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.12s
+     Running `/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/c9be557b80006707dd829913cde7f6bd/cargo-target/debug/gateway-service`
+2026-10-17T09:44:57.970974Z  INFO gateway_service: market configuration loaded from /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/core/../../config/markets.toml
+2026-10-17T09:44:57.971224Z  WARN gateway_service: SCORPIUS_TRUSTED_TEST_IDENTITY=1: identity is taken from the x-scorpius-test-subject header; trusted test environments only
+2026-10-17T09:44:57.975830Z  INFO gateway_service: HTTP Gateway listening on 0.0.0.0:8080

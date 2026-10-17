@@ -20,7 +20,7 @@
 //! - `TradeSettled`: Settles trade between buyer and seller (both balances affected)
 
 use crate::event_store::{EventStore, EventStoreError, EventStoreResult};
-use scorpius_core::{ledger_event::LedgerEvent, BalanceSnapshot, Money, UserId};
+use scorpius_core::{ledger_event::LedgerEvent, BalanceSnapshot, Money, MoneyError, UserId};
 use sqlx::{Pool, Postgres, Row};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -59,7 +59,10 @@ impl BalanceReadModel {
                     *user_id,
                     asset,
                     amount.scale,
-                    |available, _locked| *available = *available + *amount,
+                    |available, _locked| {
+                        *available = available.checked_add(*amount)?;
+                        Ok(())
+                    },
                     event_id,
                     sequence,
                 )
@@ -76,7 +79,10 @@ impl BalanceReadModel {
                     *user_id,
                     asset,
                     amount.scale,
-                    |available, _locked| *available = *available - *amount,
+                    |available, _locked| {
+                        *available = available.checked_sub(*amount)?;
+                        Ok(())
+                    },
                     event_id,
                     sequence,
                 )
@@ -94,8 +100,9 @@ impl BalanceReadModel {
                     asset,
                     amount.scale,
                     |available, locked| {
-                        *available = *available - *amount;
-                        *locked = *locked + *amount;
+                        *available = available.checked_sub(*amount)?;
+                        *locked = locked.checked_add(*amount)?;
+                        Ok(())
                     },
                     event_id,
                     sequence,
@@ -114,8 +121,9 @@ impl BalanceReadModel {
                     asset,
                     amount.scale,
                     |available, locked| {
-                        *available = *available + *amount;
-                        *locked = *locked - *amount;
+                        *available = available.checked_add(*amount)?;
+                        *locked = locked.checked_sub(*amount)?;
+                        Ok(())
                     },
                     event_id,
                     sequence,
@@ -137,7 +145,10 @@ impl BalanceReadModel {
                     *buyer_id,
                     quote_asset,
                     quote_amount.scale,
-                    |_available, locked| *locked = *locked - *quote_amount,
+                    |_available, locked| {
+                        *locked = locked.checked_sub(*quote_amount)?;
+                        Ok(())
+                    },
                     event_id,
                     sequence,
                 )
@@ -147,7 +158,10 @@ impl BalanceReadModel {
                     *buyer_id,
                     base_asset,
                     base_amount.scale,
-                    |available, _locked| *available = *available + *base_amount,
+                    |available, _locked| {
+                        *available = available.checked_add(*base_amount)?;
+                        Ok(())
+                    },
                     event_id,
                     sequence,
                 )
@@ -158,7 +172,10 @@ impl BalanceReadModel {
                     *seller_id,
                     base_asset,
                     base_amount.scale,
-                    |_available, locked| *locked = *locked - *base_amount,
+                    |_available, locked| {
+                        *locked = locked.checked_sub(*base_amount)?;
+                        Ok(())
+                    },
                     event_id,
                     sequence,
                 )
@@ -168,7 +185,10 @@ impl BalanceReadModel {
                     *seller_id,
                     quote_asset,
                     quote_amount.scale,
-                    |available, _locked| *available = *available + *quote_amount,
+                    |available, _locked| {
+                        *available = available.checked_add(*quote_amount)?;
+                        Ok(())
+                    },
                     event_id,
                     sequence,
                 )
@@ -196,7 +216,7 @@ impl BalanceReadModel {
         sequence: u64,
     ) -> EventStoreResult<()>
     where
-        F: FnOnce(&mut Money, &mut Money),
+        F: FnOnce(&mut Money, &mut Money) -> Result<(), MoneyError>,
     {
         // Parse event_id as UUID for database storage
         let event_uuid = Uuid::parse_str(event_id)
@@ -255,7 +275,8 @@ impl BalanceReadModel {
         };
 
         // Apply the update function to compute new balances
-        update_fn(&mut available, &mut locked);
+        update_fn(&mut available, &mut locked)
+            .map_err(|e| EventStoreError::InvalidEvent(e.to_string()))?;
 
         // Normalize scales: ensure both balances use the same scale
         // Use the maximum scale of the two to preserve precision
@@ -263,26 +284,26 @@ impl BalanceReadModel {
 
         if available.scale != target_scale {
             let scale_diff = target_scale - available.scale;
+            let factor = 10i64.checked_pow(scale_diff).ok_or_else(|| {
+                EventStoreError::Database("Scale conversion overflow".to_string())
+            })?;
             available = Money::new(
-                available
-                    .amount
-                    .checked_mul(10i64.pow(scale_diff))
-                    .ok_or_else(|| {
-                        EventStoreError::Database("Scale conversion overflow".to_string())
-                    })?,
+                available.amount.checked_mul(factor).ok_or_else(|| {
+                    EventStoreError::Database("Scale conversion overflow".to_string())
+                })?,
                 target_scale,
             );
         }
 
         if locked.scale != target_scale {
             let scale_diff = target_scale - locked.scale;
+            let factor = 10i64.checked_pow(scale_diff).ok_or_else(|| {
+                EventStoreError::Database("Scale conversion overflow".to_string())
+            })?;
             locked = Money::new(
-                locked
-                    .amount
-                    .checked_mul(10i64.pow(scale_diff))
-                    .ok_or_else(|| {
-                        EventStoreError::Database("Scale conversion overflow".to_string())
-                    })?,
+                locked.amount.checked_mul(factor).ok_or_else(|| {
+                    EventStoreError::Database("Scale conversion overflow".to_string())
+                })?,
                 target_scale,
             );
         }
@@ -320,7 +341,7 @@ impl BalanceReadModel {
         .bind(available.scale as i32)
         .bind(locked.amount)
         .bind(locked.scale as i32)
-        .bind(&event_uuid)
+        .bind(event_uuid)
         .bind(sequence as i64)
         .execute(&mut *tx)
         .await

@@ -1,8 +1,12 @@
 use crate::core::Ledger;
 use crate::event_store::{create_metadata, EventStore, EventStoreError, EventStoreResult};
-use scorpius_core::{ledger_event::LedgerEvent, Money, UserId};
+use scorpius_core::{ledger_event::LedgerEvent, Money, MoneyError, UserId};
 use std::sync::Arc;
 use uuid::Uuid;
+
+fn money_event_error(error: MoneyError) -> EventStoreError {
+    EventStoreError::InvalidEvent(error.to_string())
+}
 
 /// Ledger that uses event sourcing
 ///
@@ -26,10 +30,7 @@ impl<E: EventStore> EventSourcedLedger<E> {
     /// Create a new event-sourced ledger
     ///
     /// State is rebuilt by replaying all events from the store.
-    pub async fn new(
-        event_store: Arc<E>,
-        source: String,
-    ) -> EventStoreResult<Self> {
+    pub async fn new(event_store: Arc<E>, source: String) -> EventStoreResult<Self> {
         // Replay all events to rebuild state
         let state = crate::replay::replay_events(event_store.as_ref()).await?;
 
@@ -41,11 +42,7 @@ impl<E: EventStore> EventSourcedLedger<E> {
     }
 
     /// Create from existing state (for testing or migration scenarios)
-    pub fn from_state(
-        state: Ledger,
-        event_store: Arc<E>,
-        source: String,
-    ) -> Self {
+    pub fn from_state(state: Ledger, event_store: Arc<E>, source: String) -> Self {
         Self {
             state,
             event_store,
@@ -107,11 +104,9 @@ impl<E: EventStore> EventSourcedLedger<E> {
         correlation_id: Option<String>,
     ) -> EventStoreResult<()> {
         // Validate sufficient balance
-        let balance = self.state.balance_mut(
-            &user_id.to_string(),
-            &asset,
-            Money::new(0, amount.scale),
-        );
+        let balance =
+            self.state
+                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
 
         if balance.available < amount {
             return Err(EventStoreError::InvalidEvent(format!(
@@ -162,11 +157,9 @@ impl<E: EventStore> EventSourcedLedger<E> {
         }
 
         // Validate sufficient balance
-        let balance = self.state.balance_mut(
-            &user_id.to_string(),
-            &asset,
-            Money::new(0, amount.scale),
-        );
+        let balance =
+            self.state
+                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
 
         if balance.available < amount {
             return Err(EventStoreError::InvalidEvent(format!(
@@ -214,11 +207,9 @@ impl<E: EventStore> EventSourcedLedger<E> {
             return Ok(());
         }
 
-        let balance = self.state.balance_mut(
-            &user_id.to_string(),
-            &asset,
-            Money::new(0, amount.scale),
-        );
+        let balance =
+            self.state
+                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
 
         if balance.locked < amount {
             return Err(EventStoreError::InvalidEvent(format!(
@@ -253,6 +244,7 @@ impl<E: EventStore> EventSourcedLedger<E> {
     }
 
     /// Settle a trade between buyer and seller
+    #[allow(clippy::too_many_arguments)]
     pub async fn settle_trade(
         &mut self,
         trade_id: String,
@@ -357,12 +349,12 @@ impl<E: EventStore> EventSourcedLedger<E> {
             return Ok(());
         }
 
-        let balance = self.state.balance_mut(
-            &user_id.to_string(),
-            &asset,
-            Money::new(0, amount.scale),
-        );
-        balance.available = balance.available + amount;
+        let balance =
+            self.state
+                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
+        balance
+            .credit_available(amount)
+            .map_err(money_event_error)?;
         self.state.processed_requests.insert(event_id.to_string());
         Ok(())
     }
@@ -378,12 +370,10 @@ impl<E: EventStore> EventSourcedLedger<E> {
             return Ok(());
         }
 
-        let balance = self.state.balance_mut(
-            &user_id.to_string(),
-            &asset,
-            Money::new(0, amount.scale),
-        );
-        balance.available = balance.available - amount;
+        let balance =
+            self.state
+                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
+        balance.debit_available(amount).map_err(money_event_error)?;
         self.state.processed_requests.insert(event_id.to_string());
         Ok(())
     }
@@ -399,13 +389,10 @@ impl<E: EventStore> EventSourcedLedger<E> {
             return Ok(());
         }
 
-        let balance = self.state.balance_mut(
-            &user_id.to_string(),
-            &asset,
-            Money::new(0, amount.scale),
-        );
-        balance.available = balance.available - amount;
-        balance.locked = balance.locked + amount;
+        let balance =
+            self.state
+                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
+        balance.lock(amount).map_err(money_event_error)?;
         self.state.processed_requests.insert(request_id);
         Ok(())
     }
@@ -421,17 +408,15 @@ impl<E: EventStore> EventSourcedLedger<E> {
             return Ok(());
         }
 
-        let balance = self.state.balance_mut(
-            &user_id.to_string(),
-            &asset,
-            Money::new(0, amount.scale),
-        );
-        balance.locked = balance.locked - amount;
-        balance.available = balance.available + amount;
+        let balance =
+            self.state
+                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
+        balance.unlock(amount).map_err(money_event_error)?;
         self.state.processed_requests.insert(request_id);
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn apply_settle_trade(
         &mut self,
         trade_id: String,
@@ -453,7 +438,9 @@ impl<E: EventStore> EventSourcedLedger<E> {
                 &quote_asset,
                 Money::new(0, quote_amount.scale),
             );
-            buyer_quote.locked = buyer_quote.locked - quote_amount;
+            buyer_quote
+                .debit_locked(quote_amount)
+                .map_err(money_event_error)?;
         }
 
         {
@@ -462,7 +449,9 @@ impl<E: EventStore> EventSourcedLedger<E> {
                 &base_asset,
                 Money::new(0, base_amount.scale),
             );
-            buyer_base.available = buyer_base.available + base_amount;
+            buyer_base
+                .credit_available(base_amount)
+                .map_err(money_event_error)?;
         }
 
         // Seller: locked base -> available quote
@@ -472,7 +461,9 @@ impl<E: EventStore> EventSourcedLedger<E> {
                 &base_asset,
                 Money::new(0, base_amount.scale),
             );
-            seller_base.locked = seller_base.locked - base_amount;
+            seller_base
+                .debit_locked(base_amount)
+                .map_err(money_event_error)?;
         }
 
         {
@@ -481,7 +472,9 @@ impl<E: EventStore> EventSourcedLedger<E> {
                 &quote_asset,
                 Money::new(0, quote_amount.scale),
             );
-            seller_quote.available = seller_quote.available + quote_amount;
+            seller_quote
+                .credit_available(quote_amount)
+                .map_err(money_event_error)?;
         }
 
         self.state.processed_requests.insert(trade_id);

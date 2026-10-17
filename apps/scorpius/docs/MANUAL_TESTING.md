@@ -121,29 +121,38 @@ grpcurl -plaintext localhost:50052 list
 
 **Matching (OME) – PlaceOrder**
 
-- `market_id` must be in format `BASE/QUOTE` (e.g. `BTC/USDT`).
-- **order_id** must be **unique per order** (e.g. UUID or client-generated id). It is used as the idempotency key: submitting the same `order_id` again returns success and the **existing** order (no duplicate, no error). Use a different `order_id` for each new order.
+- `market_id` is the numeric registry ID (`2` for SOL/USDC).
+- Prices are integer **ticks** (0.01 USDC) and quantities integer **lots** (0.0001 SOL). Example 7.1: `65000.00` → `6500000` ticks, `0.0150` SOL → `150` lots.
+- `account_id` is resolved by the gateway; grpcurl here is an internal call.
+- `client_order_id` is the idempotency key, unique per account. A retry with the same payload returns the original `order_id`.
 
 ```bash
 grpcurl -plaintext -d '{
-  "order_id": "order-1",
-  "user_id": "1001",
-  "market_id": "BTC/USDT",
+  "account_id": 1,
+  "client_order_id": "a-0001",
+  "market_id": 2,
   "side": "BUY",
   "order_type": "LIMIT",
-  "price": 50000,
-  "quantity": 1000,
-  "scale": 8
+  "time_in_force": "GTC",
+  "price_ticks": 6500000,
+  "quantity_lots": 150
 }' localhost:50051 exchange.matching.MatchingService/PlaceOrder
 ```
 
 **Matching – CancelOrder**
 
-Use the **same** `order_id` string you used for PlaceOrder (e.g. `"order-1"`).
+Requires the owner `account_id` and `market_id`. Another account's order is reported as not found.
 
 ```bash
-grpcurl -plaintext -d '{"order_id": "order-1"}' \
+grpcurl -plaintext -d '{"account_id": 1, "market_id": 2, "order_id": 1}' \
   localhost:50051 exchange.matching.MatchingService/CancelOrder
+```
+
+**Matching – GetOrder**
+
+```bash
+grpcurl -plaintext -d '{"account_id": 1, "order_id": 1}' \
+  localhost:50051 exchange.matching.MatchingService/GetOrder
 ```
 
 **Matching – GetOrderBook (inspect live orderbook)**
@@ -151,17 +160,15 @@ grpcurl -plaintext -d '{"order_id": "order-1"}' \
 Returns aggregated depth: bids (best first) and asks (best first). **In-memory only** – reflects the current state of the matching service, not the DB.
 
 ```bash
-grpcurl -plaintext -d '{}' localhost:50051 exchange.matching.MatchingService/GetOrderBook
-# Optional: filter by market (currently single book, so often empty)
-grpcurl -plaintext -d '{"market_id": "BTC/USDT"}' localhost:50051 exchange.matching.MatchingService/GetOrderBook
+grpcurl -plaintext -d '{"market_id": 2}' localhost:50051 exchange.matching.MatchingService/GetOrderBook
 ```
 
 **Matching – ListRestingOrders (which orders are on the book)**
 
-Returns each resting order (order_id, user_id, side, price, quantity, filled, remaining, status). **In-memory only**.
+Requires `market_id`. Returns each resting order (ticks/lots). **In-memory only**.
 
 ```bash
-grpcurl -plaintext -d '{}' localhost:50051 exchange.matching.MatchingService/ListRestingOrders
+grpcurl -plaintext -d '{"market_id": 2}' localhost:50051 exchange.matching.MatchingService/ListRestingOrders
 ```
 
 **Ledger – Reserve**
@@ -227,52 +234,59 @@ cargo run --package matching-service
 # Terminal 2 – Ledger (port 50052)
 cargo run --package ledger-service
 
-# Terminal 3 – Gateway (port 8080)
-cargo run --package gateway-service
+# Terminal 3 – Gateway (port 8080). Trusted-test identity is local-only.
+SCORPIUS_TRUSTED_TEST_IDENTITY=1 cargo run --package gateway-service
 ```
 
 **If you get 404 on `/ledger` or `/ledger/deposit`:** the gateway process was likely started before those routes were added. Stop the gateway (Ctrl+C), then start it again with `cargo run --package gateway-service`. Verify with `curl -s http://localhost:8080/` — you should see JSON listing endpoints including `POST /ledger/deposit` and `GET /ledger`.
 
 **If deposit returns 502 or "insufficient_funds" when placing an order:** (1) **Restart ledger-service** so it runs the version that has the `Deposit` and `GetBalances` RPCs (stop it with Ctrl+C, then `cargo run --package ledger-service`). (2) Start gateway only after matching and ledger are up. (3) Call **deposit first**, then place the order. Check the deposit response: `{"success":true,"reason":""}` means it worked; 502 with a JSON body means the ledger call failed (e.g. ledger not running or old binary without Deposit). Use `curl -s http://localhost:8080/ledger` after depositing to confirm balances.
 
-**Place order** (`market_id` must be `BASE/QUOTE`, e.g. `BTC/USDT`; `order_id` is from `Idempotency-Key` header or a generated UUID):
+**Place order** (example 7.1). Identity comes from `x-scorpius-test-subject`, not from the body. Bodies with `user_id` or `account_id` are rejected. `client_order_id` is the idempotency key per account.
 
 ```bash
 curl -s -X POST http://localhost:8080/orders \
   -H "Content-Type: application/json" \
+  -H "x-scorpius-test-subject: user-a" \
   -d '{
-    "user_id": "1001",
-    "market_id": "BTC/USDT",
+    "market_id": 2,
+    "client_order_id": "a-0001",
     "side": "buy",
-    "order_type": "limit",
-    "price": 50000,
-    "quantity": 1000,
-    "scale": 8
+    "type": "limit",
+    "time_in_force": "gtc",
+    "price": "65000.00",
+    "quantity": "0.0150"
   }'
+```
+
+A successful buy reserves **975.682501 USDC** (975,682,501 atomic units): notional plus the fee buffer.
+
+**Order status:**
+
+```bash
+curl -s -H "x-scorpius-test-subject: user-a" http://localhost:8080/orders/1
 ```
 
 **Orderbook (bids and asks, aggregated by price):**
 
 ```bash
-curl -s http://localhost:8080/orderbook
-# Optional: ?market_id=BTC/USDT
-curl -s "http://localhost:8080/orderbook?market_id=BTC/USDT"
+curl -s "http://localhost:8080/orderbook?market_id=2"
 ```
 
-**Resting orders (each order on the book):**
+**Resting orders (the caller's orders on the book):**
 
 ```bash
-curl -s http://localhost:8080/orders/resting
-# Optional: ?market_id=BTC/USDT
-curl -s "http://localhost:8080/orders/resting?market_id=BTC/USDT"
+curl -s -H "x-scorpius-test-subject: user-a" \
+  "http://localhost:8080/orders/resting?market_id=2"
 ```
 
-**Ledger – deposit (fund a user, in-memory):**
+**Ledger – deposit (fund the caller's account, in-memory):**
 
 ```bash
 curl -s -X POST http://localhost:8080/ledger/deposit \
   -H "Content-Type: application/json" \
-  -d '{"user_id": "1001", "asset": "USDT", "amount": 100000000, "scale": 8}'
+  -H "x-scorpius-test-subject: user-a" \
+  -d '{"asset_id": 4, "amount": "10000.000000"}'
 ```
 
 **Ledger – list all balances (in-memory ledger state):**
@@ -289,16 +303,16 @@ Run **matching-service**, **ledger-service**, then **gateway-service** (see run 
 
 | Step | What | Method | Endpoint | Example |
 |------|------|--------|----------|---------|
-| **0** | Fund users so they can place orders | POST | `/ledger/deposit` | Fund user 1001 with USDT (see curl above). |
-| **1** | Place a **buy** order | POST | `/orders` | `curl -s -X POST http://localhost:8080/orders -H "Content-Type: application/json" -d '{"user_id":"1001","market_id":"BTC/USDT","side":"buy","order_type":"limit","price":50000,"quantity":1000,"scale":8}'` |
-| **2** | Place a **sell** order | POST | `/orders` | Same URL, change `"side":"sell"`. Ensure the seller has the base asset (e.g. deposit BTC for user 1002 first with `/ledger/deposit`). |
-| **3** | Check the **orderbook** (bids/asks) | GET | `/orderbook` | `curl -s http://localhost:8080/orderbook` |
-| **3b** | Check **resting orders** (each order on the book) | GET | `/orders/resting` | `curl -s http://localhost:8080/orders/resting` |
+| **0** | Fund the caller so they can place orders | POST | `/ledger/deposit` | Credit USDC (`asset_id` 4) for `user-a` (see curl above). |
+| **1** | Place a **buy** order | POST | `/orders` | Example 7.1 body above; expect reserved `975.682501`. |
+| **2** | Place a **sell** order | POST | `/orders` | Same URL, `"side":"sell"`. Deposit SOL (`asset_id` 3) for a second subject first. |
+| **3** | Check the **orderbook** (bids/asks) | GET | `/orderbook?market_id=2` | `curl -s "http://localhost:8080/orderbook?market_id=2"` |
+| **3b** | Check **resting orders** (each of the caller's orders on the book) | GET | `/orders/resting?market_id=2` | Include the test-subject header. |
 | **4** | Check the **ledger** (in-memory balances) | GET | `/ledger` | `curl -s http://localhost:8080/ledger` |
 
 To inspect **database** state (events, balance snapshots, order snapshots) use `./scripts/query_ledger_db.sh` or the Balance API (section below). The gateway’s **GET /ledger** shows the **in-memory** ledger used by matching + ledger services.
 
-**Why is the orderbook empty after I placed a buy and a sell?** If the buy and sell are at the **same price** (e.g. both at 50000), they **match immediately**: the second order fills against the first, so both leave the book. You get `{"bids":[],"asks":[]}` and `{"orders":[]}`. To see orders on the book, use **different prices** (e.g. buy at 50000, sell at 60000) so they don't match.
+**Why is the orderbook empty after I placed a buy and a sell?** If the buy and sell are at the **same price** (e.g. both at `65000.00`), they **match immediately**: the second order fills against the first, so both leave the book. You get empty bids and asks. To see orders on the book, use **different prices** (e.g. buy at `65000.00`, sell at `65100.00`) so they don't match.
 
 ### Balance API (read model from DB)
 

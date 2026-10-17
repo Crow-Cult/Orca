@@ -3,7 +3,7 @@
 ```yaml
 id: M1
 type: phase
-status: not_started
+status: in_progress
 entry_gate: G-M0
 exit_gate: G-M1
 updated: 2026-10-17
@@ -17,21 +17,20 @@ updated: 2026-10-17
 
 ## Epic index
 
-| ID | Epic | Owner role | Priority |
-| --- | --- | --- | --- |
-| M1-E01 | [Numeric correctness and market identity](#m1-e01) | Core + matching | P0 |
-| M1-E02 | [Authoritative ledger and reservations](#m1-e02) | Ledger | P0 |
-| M1-E03 | [Durable matching and recovery](#m1-e03) | Matching | P0 |
-| M1-E04 | [Reliable trading orchestration](#m1-e04) | Gateway + ledger + matching | P0 |
+| ID     | Epic                                               | Owner role                  | Priority |
+| ------ | -------------------------------------------------- | --------------------------- | -------- |
+| M1-E01 | [Numeric correctness and market identity](#m1-e01) | Core + matching             | P0       |
+| M1-E02 | [Authoritative ledger and reservations](#m1-e02)   | Ledger                      | P0       |
+| M1-E03 | [Durable matching and recovery](#m1-e03)           | Matching                    | P0       |
+| M1-E04 | [Reliable trading orchestration](#m1-e04)          | Gateway + ledger + matching | P0       |
 
-<a id="m1-e01"></a>
 ## M1-E01 — Numeric correctness and market identity
 
 ```yaml
 id: M1-E01
 parent: M1
 type: epic
-status: not_started
+status: in_progress
 owner_role: Core + matching
 accountable_person: Ali Ahmadi
 assignee: unassigned
@@ -44,18 +43,17 @@ priority: P0
 
 **Completion:** Both child tasks accepted and their combined outcome verified.
 
-<a id="m1-e01-t01"></a>
 ### M1-E01-T01 — Implement validated numeric and market configuration
 
 ```yaml
 id: M1-E01-T01
 parent: M1-E01
 type: task
-status: not_started
+status: in_review
 depends_on: [M0-E03-T01]
 assignee: unassigned
-evidence: []
-blockers: [U-04 absolute price bounds and maximum order size undecided (needed before numeric validation)]
+evidence: [docs/evidence/M1/M1-E01-T01.md]
+blockers: [U-11 independent review of money and matching implementation]
 ```
 
 **Deliverable:** Validated core types and server-owned market configuration.
@@ -66,22 +64,24 @@ blockers: [U-04 absolute price bounds and maximum order size undecided (needed b
 
 **Subtasks (execute in order):**
 
-- [ ] `M1-E01-T01-S01` — Implement checked conversions and multiplication/division with explicit scale and rounding rules.
-- [ ] `M1-E01-T01-S02` — Load authoritative market settings and validate incoming fields against them; reject unknown or disabled markets.
-- [ ] `M1-E01-T01-S03` — Test zero/negative values, overflow, precision mismatch and reserve-versus-settlement agreement.
+- [x] `M1-E01-T01-S01` — Implement checked conversions and multiplication/division with explicit scale and rounding rules.
+- [x] `M1-E01-T01-S02` — Load authoritative market settings and validate incoming fields against them; reject unknown or disabled markets.
+- [x] `M1-E01-T01-S03` — Test zero/negative values, overflow, precision mismatch and reserve-versus-settlement agreement.
 
-<a id="m1-e01-t02"></a>
 ### M1-E01-T02 — Implement stable identities and isolated books
 
 ```yaml
 id: M1-E01-T02
 parent: M1-E01
 type: task
-status: not_started
+status: in_review
 depends_on: [M1-E01-T01]
 assignee: unassigned
-evidence: []
-blockers: []
+evidence: [docs/evidence/M1/M1-E01-T02.md]
+blockers:
+  - U-11 independent review of money and matching implementation
+  - Restart survival of public IDs depends on M1-E03-T01 (in-process replay only)
+  - M1-E01-T01 is in_review, not accepted
 ```
 
 **Deliverable:** Public ID mappings and per-market matching routing.
@@ -92,11 +92,10 @@ blockers: []
 
 **Subtasks (execute in order):**
 
-- [ ] `M1-E01-T02-S01` — Replace unsafe identity shortcuts with the agreed stable IDs and application-account mapping.
-- [ ] `M1-E01-T02-S02` — Route commands and queries to a market-specific engine; enforce configured-market restrictions until isolation is implemented.
-- [ ] `M1-E01-T02-S03` — Verify deterministic IDs across replay and prevent order/fill ID collisions across markets and process restarts.
+- [x] `M1-E01-T02-S01` — Replace unsafe identity shortcuts with the agreed stable IDs and application-account mapping.
+- [x] `M1-E01-T02-S02` — Route commands and queries to a market-specific engine; enforce configured-market restrictions until isolation is implemented.
+- [ ] `M1-E01-T02-S03` — Verify deterministic IDs across replay and prevent order/fill ID collisions across markets and process restarts. In-process replay and cross-market uniqueness are verified; survival across a process restart remains blocked on M1-E03-T01.
 
-<a id="m1-e02"></a>
 ## M1-E02 — Authoritative ledger and reservations
 
 ```yaml
@@ -116,7 +115,6 @@ priority: P0
 
 **Completion:** Both child tasks accepted and their combined outcome verified.
 
-<a id="m1-e02-t01"></a>
 ### M1-E02-T01 — Wire transactional accounting into the serving ledger
 
 ```yaml
@@ -142,7 +140,6 @@ blockers: []
 - [ ] `M1-E02-T01-S02` — Wire the durable implementation into the selected gRPC service with required constraints and safe migrations.
 - [ ] `M1-E02-T01-S03` — Test crashes around commit, duplicate requests and concurrent changes; prove failed operations leave no partial postings.
 
-<a id="m1-e02-t02"></a>
 ### M1-E02-T02 — Implement order-scoped reserves and settlement receipts
 
 ```yaml
@@ -168,7 +165,6 @@ blockers: []
 - [ ] `M1-E02-T02-S02` — Implement atomic settlement receipts keyed by stable fill ID and explicit fee postings, including conservative reserve sizing.
 - [ ] `M1-E02-T02-S03` — Test partial fills, price improvement, duplicate settlements, excess release attempts and failed settlement rollback.
 
-<a id="m1-e03"></a>
 ## M1-E03 — Durable matching and recovery
 
 ```yaml
@@ -188,7 +184,6 @@ priority: P0
 
 **Completion:** Both child tasks accepted and their combined outcome verified.
 
-<a id="m1-e03-t01"></a>
 ### M1-E03-T01 — Persist matching commands, outcomes and fill events
 
 ```yaml
@@ -214,7 +209,6 @@ blockers: []
 - [ ] `M1-E03-T01-S02` — Persist outcomes and publication intent under the selected durable commit protocol; return original outcomes on retries.
 - [ ] `M1-E03-T01-S03` — Test failures before/after persistence and acknowledgement, including fully filled orders absent from the live book.
 
-<a id="m1-e03-t02"></a>
 ### M1-E03-T02 — Implement replay, snapshots and writer fencing
 
 ```yaml
@@ -240,7 +234,6 @@ blockers: []
 - [ ] `M1-E03-T02-S02` — Implement single-writer ownership and fencing, readiness during replay and safe writer handoff.
 - [ ] `M1-E03-T02-S03` — Exercise restart, duplicate delivery, stale writer and incomplete snapshot cases; record recovery duration and failure domain.
 
-<a id="m1-e04"></a>
 ## M1-E04 — Reliable trading orchestration
 
 ```yaml
@@ -260,7 +253,6 @@ priority: P0
 
 **Completion:** Both child tasks accepted and their combined outcome verified.
 
-<a id="m1-e04-t01"></a>
 ### M1-E04-T01 — Build durable submission and settlement workflow
 
 ```yaml
@@ -286,7 +278,6 @@ blockers: []
 - [ ] `M1-E04-T01-S02` — Connect reserve and matching admission; resolve ambiguous matching results without releasing potentially committed reserves.
 - [ ] `M1-E04-T01-S03` — Deliver fills with durable outbox/inbox semantics and bounded retries; protect trusted-test endpoints and emit trace/lag telemetry.
 
-<a id="m1-e04-t02"></a>
 ### M1-E04-T02 — Complete cancellation, recovery and reconciliation
 
 ```yaml

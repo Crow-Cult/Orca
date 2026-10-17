@@ -2,136 +2,190 @@
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct PlaceOrderRequest {
-    /// idempotency key for the order
-    #[prost(string, tag = "1")]
-    pub order_id: ::prost::alloc::string::String,
+    #[prost(uint64, tag = "1")]
+    pub account_id: u64,
+    /// 1-64 of \[A-Za-z0-9_-\]; idempotency key scoped per account
     #[prost(string, tag = "2")]
-    pub user_id: ::prost::alloc::string::String,
-    #[prost(string, tag = "3")]
-    pub market_id: ::prost::alloc::string::String,
+    pub client_order_id: ::prost::alloc::string::String,
+    #[prost(uint32, tag = "3")]
+    pub market_id: u32,
     #[prost(enumeration = "Side", tag = "4")]
     pub side: i32,
     #[prost(enumeration = "OrderType", tag = "5")]
     pub order_type: i32,
-    /// fixed precision, optional for market orders
-    #[prost(int64, tag = "6")]
-    pub price: i64,
-    #[prost(int64, tag = "7")]
-    pub quantity: i64,
-    /// decimal scale
-    #[prost(uint32, tag = "8")]
-    pub scale: u32,
+    #[prost(enumeration = "TimeInForce", tag = "6")]
+    pub time_in_force: i32,
+    #[prost(uint64, tag = "7")]
+    pub price_ticks: u64,
+    #[prost(uint64, tag = "8")]
+    pub quantity_lots: u64,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct PlaceOrderResponse {
     #[prost(bool, tag = "1")]
     pub accepted: bool,
-    #[prost(message, repeated, tag = "2")]
+    /// empty when accepted; otherwise a money-contract code
+    #[prost(string, tag = "2")]
+    pub reject_code: ::prost::alloc::string::String,
+    /// server-allocated; also set on idempotency_conflict (original order)
+    #[prost(uint64, tag = "3")]
+    pub order_id: u64,
+    /// state right after placement
+    #[prost(message, optional, tag = "4")]
+    pub order: ::core::option::Option<OrderState>,
+    #[prost(message, repeated, tag = "5")]
     pub trades: ::prost::alloc::vec::Vec<TradeExecuted>,
+    /// identical earlier request; no new order or trades
+    #[prost(bool, tag = "6")]
+    pub replayed: bool,
+}
+#[allow(clippy::derive_partial_eq_without_eq)]
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct OrderState {
+    #[prost(uint64, tag = "1")]
+    pub order_id: u64,
+    #[prost(uint64, tag = "2")]
+    pub account_id: u64,
+    #[prost(string, tag = "3")]
+    pub client_order_id: ::prost::alloc::string::String,
+    #[prost(uint32, tag = "4")]
+    pub market_id: u32,
+    #[prost(uint32, tag = "5")]
+    pub config_version: u32,
+    #[prost(enumeration = "Side", tag = "6")]
+    pub side: i32,
+    #[prost(enumeration = "TimeInForce", tag = "7")]
+    pub time_in_force: i32,
+    #[prost(uint64, tag = "8")]
+    pub price_ticks: u64,
+    #[prost(uint64, tag = "9")]
+    pub quantity_lots: u64,
+    #[prost(uint64, tag = "10")]
+    pub filled_lots: u64,
+    #[prost(uint64, tag = "11")]
+    pub remaining_lots: u64,
+    /// open | partially_filled | filled | cancelled
+    #[prost(string, tag = "12")]
+    pub status: ::prost::alloc::string::String,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CancelOrderRequest {
-    #[prost(string, tag = "1")]
-    pub order_id: ::prost::alloc::string::String,
+    #[prost(uint64, tag = "1")]
+    pub account_id: u64,
+    #[prost(uint32, tag = "2")]
+    pub market_id: u32,
+    #[prost(uint64, tag = "3")]
+    pub order_id: u64,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CancelOrderResponse {
     #[prost(bool, tag = "1")]
     pub success: bool,
+    /// order_not_found (also for another account's order) | order_not_open
+    #[prost(string, tag = "2")]
+    pub reject_code: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "3")]
+    pub order: ::core::option::Option<OrderState>,
+    /// repeated cancel: same final state, nothing released twice
+    #[prost(bool, tag = "4")]
+    pub already_final: bool,
+    #[prost(uint64, tag = "5")]
+    pub cancelled_lots: u64,
+}
+#[allow(clippy::derive_partial_eq_without_eq)]
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetOrderRequest {
+    #[prost(uint64, tag = "1")]
+    pub account_id: u64,
+    #[prost(uint64, tag = "2")]
+    pub order_id: u64,
+}
+#[allow(clippy::derive_partial_eq_without_eq)]
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetOrderResponse {
+    /// false for unknown orders and for another account's order
+    #[prost(bool, tag = "1")]
+    pub found: bool,
+    #[prost(message, optional, tag = "2")]
+    pub order: ::core::option::Option<OrderState>,
+    #[prost(message, repeated, tag = "3")]
+    pub fills: ::prost::alloc::vec::Vec<TradeExecuted>,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct MatchingOrderBookRequest {
-    /// optional; if empty, returns the single in-memory book
-    #[prost(string, tag = "1")]
-    pub market_id: ::prost::alloc::string::String,
+    /// required; unknown markets are rejected
+    #[prost(uint32, tag = "1")]
+    pub market_id: u32,
+    /// price levels per side; 0 = all
+    #[prost(uint32, tag = "2")]
+    pub depth: u32,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct MatchingOrderBookResponse {
+    #[prost(uint32, tag = "1")]
+    pub market_id: u32,
     /// descending by price (best bid first)
-    #[prost(message, repeated, tag = "1")]
+    #[prost(message, repeated, tag = "2")]
     pub bids: ::prost::alloc::vec::Vec<MatchingPriceLevel>,
     /// ascending by price (best ask first)
-    #[prost(message, repeated, tag = "2")]
+    #[prost(message, repeated, tag = "3")]
     pub asks: ::prost::alloc::vec::Vec<MatchingPriceLevel>,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct MatchingPriceLevel {
-    #[prost(int64, tag = "1")]
-    pub price: i64,
-    /// total resting quantity at this price
-    #[prost(int64, tag = "2")]
-    pub quantity: i64,
-    #[prost(uint32, tag = "3")]
-    pub scale: u32,
+    #[prost(uint64, tag = "1")]
+    pub price_ticks: u64,
+    /// total resting lots at this price
+    #[prost(uint64, tag = "2")]
+    pub quantity_lots: u64,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListRestingOrdersRequest {
-    /// optional filter; if empty, all resting orders
-    #[prost(string, tag = "1")]
-    pub market_id: ::prost::alloc::string::String,
+    /// required; unknown markets are rejected
+    #[prost(uint32, tag = "1")]
+    pub market_id: u32,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListRestingOrdersResponse {
     #[prost(message, repeated, tag = "1")]
-    pub orders: ::prost::alloc::vec::Vec<RestingOrder>,
-}
-#[allow(clippy::derive_partial_eq_without_eq)]
-#[derive(Clone, PartialEq, ::prost::Message)]
-pub struct RestingOrder {
-    /// internal id (u64 as string)
-    #[prost(string, tag = "1")]
-    pub order_id: ::prost::alloc::string::String,
-    #[prost(string, tag = "2")]
-    pub user_id: ::prost::alloc::string::String,
-    #[prost(enumeration = "Side", tag = "3")]
-    pub side: i32,
-    #[prost(int64, tag = "4")]
-    pub price: i64,
-    #[prost(uint32, tag = "5")]
-    pub price_scale: u32,
-    #[prost(int64, tag = "6")]
-    pub quantity: i64,
-    #[prost(uint32, tag = "7")]
-    pub quantity_scale: u32,
-    #[prost(int64, tag = "8")]
-    pub filled: i64,
-    #[prost(uint32, tag = "9")]
-    pub filled_scale: u32,
-    #[prost(int64, tag = "10")]
-    pub remaining: i64,
-    #[prost(uint32, tag = "11")]
-    pub remaining_scale: u32,
-    /// New, PartiallyFilled
-    #[prost(string, tag = "12")]
-    pub status: ::prost::alloc::string::String,
+    pub orders: ::prost::alloc::vec::Vec<OrderState>,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct TradeExecuted {
+    /// "<market_id>-<trade_seq>"
     #[prost(string, tag = "1")]
     pub trade_id: ::prost::alloc::string::String,
-    #[prost(string, tag = "2")]
-    pub buyer_id: ::prost::alloc::string::String,
-    #[prost(string, tag = "3")]
-    pub seller_id: ::prost::alloc::string::String,
-    #[prost(string, tag = "4")]
-    pub base_asset: ::prost::alloc::string::String,
-    #[prost(string, tag = "5")]
-    pub quote_asset: ::prost::alloc::string::String,
-    #[prost(int64, tag = "6")]
-    pub base_amount: i64,
-    #[prost(int64, tag = "7")]
-    pub quote_amount: i64,
-    #[prost(uint32, tag = "8")]
-    pub scale: u32,
+    #[prost(uint32, tag = "2")]
+    pub market_id: u32,
+    #[prost(uint64, tag = "3")]
+    pub trade_seq: u64,
+    #[prost(uint64, tag = "4")]
+    pub maker_order_id: u64,
+    #[prost(uint64, tag = "5")]
+    pub taker_order_id: u64,
+    #[prost(uint64, tag = "6")]
+    pub buyer_account_id: u64,
+    #[prost(uint64, tag = "7")]
+    pub seller_account_id: u64,
+    #[prost(enumeration = "Side", tag = "8")]
+    pub taker_side: i32,
+    /// maker's price
+    #[prost(uint64, tag = "9")]
+    pub price_ticks: u64,
+    #[prost(uint64, tag = "10")]
+    pub quantity_lots: u64,
+    /// quote atomic units: price_ticks x quantity_lots x notional_unit
+    #[prost(int64, tag = "11")]
+    pub notional: i64,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
@@ -191,11 +245,47 @@ impl OrderType {
         }
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum TimeInForce {
+    Unspecified = 0,
+    Gtc = 1,
+    Ioc = 2,
+    Fok = 3,
+}
+impl TimeInForce {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            TimeInForce::Unspecified => "TIME_IN_FORCE_UNSPECIFIED",
+            TimeInForce::Gtc => "GTC",
+            TimeInForce::Ioc => "IOC",
+            TimeInForce::Fok => "FOK",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "TIME_IN_FORCE_UNSPECIFIED" => Some(Self::Unspecified),
+            "GTC" => Some(Self::Gtc),
+            "IOC" => Some(Self::Ioc),
+            "FOK" => Some(Self::Fok),
+            _ => None,
+        }
+    }
+}
 /// Generated client implementations.
 pub mod matching_service_client {
     #![allow(unused_variables, dead_code, missing_docs, clippy::let_unit_value)]
     use tonic::codegen::*;
     use tonic::codegen::http::Uri;
+    /// Matching contract (docs/specs/markets-money-identity.md). Prices are integer
+    /// ticks and quantities integer lots of the market named by `market_id`, a
+    /// server-registered numeric ID. `account_id` is resolved by the gateway from a
+    /// verified identity; clients never supply it. IDs are never derived by hashing.
     #[derive(Debug, Clone)]
     pub struct MatchingServiceClient<T> {
         inner: tonic::client::Grpc<T>,
@@ -330,7 +420,34 @@ pub mod matching_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
-        /// Inspect live orderbook (in-memory only; no DB)
+        pub async fn get_order(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetOrderRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetOrderResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::new(
+                        tonic::Code::Unknown,
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic::codec::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/exchange.matching.MatchingService/GetOrder",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("exchange.matching.MatchingService", "GetOrder"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        /// Inspect one market's live book (in-memory only; no DB).
         pub async fn get_order_book(
             &mut self,
             request: impl tonic::IntoRequest<super::MatchingOrderBookRequest>,
@@ -411,7 +528,14 @@ pub mod matching_service_server {
             tonic::Response<super::CancelOrderResponse>,
             tonic::Status,
         >;
-        /// Inspect live orderbook (in-memory only; no DB)
+        async fn get_order(
+            &self,
+            request: tonic::Request<super::GetOrderRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetOrderResponse>,
+            tonic::Status,
+        >;
+        /// Inspect one market's live book (in-memory only; no DB).
         async fn get_order_book(
             &self,
             request: tonic::Request<super::MatchingOrderBookRequest>,
@@ -427,6 +551,10 @@ pub mod matching_service_server {
             tonic::Status,
         >;
     }
+    /// Matching contract (docs/specs/markets-money-identity.md). Prices are integer
+    /// ticks and quantities integer lots of the market named by `market_id`, a
+    /// server-registered numeric ID. `account_id` is resolved by the gateway from a
+    /// verified identity; clients never supply it. IDs are never derived by hashing.
     #[derive(Debug)]
     pub struct MatchingServiceServer<T: MatchingService> {
         inner: _Inner<T>,
@@ -583,6 +711,52 @@ pub mod matching_service_server {
                     let fut = async move {
                         let inner = inner.0;
                         let method = CancelOrderSvc(inner);
+                        let codec = tonic::codec::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/exchange.matching.MatchingService/GetOrder" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetOrderSvc<T: MatchingService>(pub Arc<T>);
+                    impl<
+                        T: MatchingService,
+                    > tonic::server::UnaryService<super::GetOrderRequest>
+                    for GetOrderSvc<T> {
+                        type Response = super::GetOrderResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetOrderRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MatchingService>::get_order(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let inner = inner.0;
+                        let method = GetOrderSvc(inner);
                         let codec = tonic::codec::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

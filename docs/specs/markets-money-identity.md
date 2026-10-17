@@ -2,22 +2,24 @@
 
 Task: [M0-E03-T01](../backlog/M0_SCOPE_AND_BASELINE.md#m0-e03-t01). Status: `accepted` (2026-10-17) as a planning contract. Reviewer: Ali Ahmadi (approved, DR-0012). It builds on the [spot contract](spot-mvp.md) and the [runtime map](../services/runtime-map.md), both also accepted. Acceptance does not make any implementation accepted; M1-E01 still needs its own evidence and independent money review (U-11).
 
-This document defines the units, precision, arithmetic and identifiers that every Scorpius service and client must use. Market parameters are confirmed by DR-0014 except the absolute price bounds and maximum order size, which stay *proposed* (DR-0110, U-04). The fee policy is confirmed by DR-0015. See the [decision register](../decisions/README.md); changing a parameter does not change the rules. Implementation belongs to M1-E01-T01 (numeric and market configuration) and M1-E01-T02 (identities and isolated books).
+This document defines the units, precision, arithmetic and identifiers that every Scorpius service and client must use. Market parameters are confirmed by DR-0014 (decimals, tick, lot, minimum notional) and DR-0016 (absolute price bounds and maximum order size), which together resolve U-04. The fee policy is confirmed by DR-0015. See the [decision register](../decisions/README.md); changing a parameter does not change the rules. Implementation belongs to M1-E01-T01 (numeric and market configuration) and M1-E01-T02 (identities and isolated books).
 
 ## 1. Current code versus this contract
 
-| Topic | Current code | Contract |
+| Topic | Current code (M1-E01, in-process) | Contract |
 | --- | --- | --- |
-| Amount type | `Money { amount: i64, scale: u32 }` with unchecked `+`, `-`, `*` and `assert_eq!` on scale ([money.rs](../../apps/scorpius/crates/core/src/money.rs)) | Integer atomic units per asset; price in ticks; quantity in lots; checked `i128` intermediates |
-| Price × quantity | Gateway reserves `price * quantity` without rescaling ([gateway-service main.rs](../../apps/scorpius/crates/gateway-service/src/main.rs), buy branch of `place_order`). Matching computes `(price * qty) / 10^scale` and truncates ([matching grpc.rs](../../apps/scorpius/crates/matching/src/grpc.rs)). Baseline defect D3: 0.00001 BTC at 0.0005 reserved 50,000,000 units but reported `quote_amount: 0` | One formula, `notional = price_ticks × qty_lots × notional_unit`, exact by construction |
-| Market identity | Request string `"BTC/USDT"`, split on `/`, hashed with `DefaultHasher` | Server-registered numeric `market_id`; the symbol is display only |
-| Order identity | Client string (or the gateway idempotency key) hashed with `DefaultHasher`; keys are process-global | Server-allocated `order_id`; client key scoped per account |
-| User identity | `user_id` taken from the request body and parsed as `u64` | `account_id` derived from the verified session; request bodies never carry it |
-| Assets | Strings (`"BTC"`) | Registered numeric `asset_id`; the symbol is display only |
-| Fill identity | Per-process counter `next_trade_id` starting at 1 (resets on restart) | `trade_id = <market_id>-<trade_seq>`, persisted by the single market writer |
-| Market rules | `Market { id, base, quote }` only; no tick, lot or notional checks | Versioned market configuration (section 3) |
+| Amount type | `Money` uses `checked_add`/`checked_sub`/`checked_mul` (`MoneyError`). Serving path uses `PriceTicks`, `QtyLots`, `AtomicAmount` with checked `i128` intermediates ([numeric.rs](../../apps/scorpius/crates/core/src/numeric.rs), [money.rs](../../apps/scorpius/crates/core/src/money.rs)) | Integer atomic units per asset; price in ticks; quantity in lots; checked `i128` intermediates |
+| Price × quantity | Gateway and matching both call `scorpius_core` (`notional`, `buy_reserve`, `sell_reserve`). Example 7.1 reserves **975,682,501** quote atomic units. Baseline D3 is fixed in-process | One formula, `notional = price_ticks × qty_lots × notional_unit`, exact by construction |
+| Market identity | Numeric `market_id` from [config/markets.toml](../../apps/scorpius/config/markets.toml); unknown IDs rejected | Server-registered numeric `market_id`; the symbol is display only |
+| Order identity | Server-allocated `order_id` (`u64`) at matching admission; `client_order_id` scoped per account. Surviving a restart is M1-E03-T01 | Server-allocated `order_id`; client key scoped per account |
+| User identity | `account_id` from `AccountDirectory` via `x-scorpius-test-subject` when `SCORPIUS_TRUSTED_TEST_IDENTITY=1`; otherwise 401. Bodies with `user_id`/`account_id` are unknown fields. JWT/Supabase verification is M2-E01-T01 | `account_id` derived from the verified session; request bodies never carry it |
+| Assets | Registered numeric `asset_id` in the market config (SOL=3, USDC=4). Ledger gRPC still names assets as strings until M1-E02-T01 | Registered numeric `asset_id`; the symbol is display only |
+| Fill identity | `trade_id = "<market_id>-<trade_seq>"` per market engine, in memory. Persistence and restart survival are M1-E03-T01 | `trade_id = <market_id>-<trade_seq>`, persisted by the single market writer |
+| Market rules | Versioned `MarketConfig` (tick, lot, bounds, fees) loaded at process start; invalid config refuses to start | Versioned market configuration (section 3) |
 
-Rust documents that `DefaultHasher`'s algorithm "is not specified … and should not be relied upon over releases". Because of that, and because hashing a user-supplied string lets two strings collide into one order, any ID derived by hashing is **prohibited**.
+Rust documents that `DefaultHasher`'s algorithm "is not specified … and should not be relied upon over releases". Because of that, and because hashing a user-supplied string lets two strings collide into one order, any ID derived by hashing is **prohibited**. The serving matching adapter no longer hashes IDs.
+
+Gateway in-process idempotency is now keyed by `(account_id, client_order_id)` plus a payload fingerprint: a conflicting retry returns 409 `idempotency_conflict` before any reserve (baseline D5 fixed in-process). Durable claims remain M1-E04-T01; keys still reset on process restart.
 
 **Scope revision 2026-10-17:** the code observations above describe the earlier BTC/USDT baseline. Active market design is SOL/USDC (DR-0009). Those historical examples are not a second supported market.
 
@@ -43,7 +45,7 @@ Rounding happens only in fee calculation and in display.
 
 ## 3. SOL/USDC market configuration
 
-Confirmed by DR-0014: decimals, `tick_size`, `lot_size` and `min_notional`. Still proposed (U-04, needed before numeric validation is implemented): `min_price`, `max_price` and `max_quantity`. IDs 1/2 for the old BTC/USDT assets and market 1 remain reserved to avoid reinterpreting historical records; new market 2 uses assets 3/4. Each deployment also namespaces its ledger by environment. Verify actual registry allocations before migrations:
+Confirmed by DR-0014: decimals, `tick_size`, `lot_size` and `min_notional`. Confirmed by DR-0016: `min_price`, `max_price` and `max_quantity`. IDs 1/2 for the old BTC/USDT assets and market 1 remain reserved to avoid reinterpreting historical records; new market 2 uses assets 3/4. Each deployment also namespaces its ledger by environment. Verify actual registry allocations before migrations:
 
 ```yaml
 market_id: 2
@@ -55,9 +57,9 @@ quote_asset_id: 4          # USDC, 6 decimals
 tick_size: "0.01"          # USDC; = 10,000 USDC atomic units per whole SOL
 lot_size: "0.0001"         # SOL; = 100,000 SOL atomic units
 notional_unit: 1           # USDC atomic units per (1 tick x 1 lot)
-min_price: "1.00"          # 100 ticks; proposed (U-04)
-max_price: "10000000.00"   # 1,000,000,000 ticks; proposed (U-04)
-max_quantity: "1000.0000"  # 10,000,000 lots; proposed (U-04)
+min_price: "1.00"          # 100 ticks (DR-0016)
+max_price: "10000000.00"   # 1,000,000,000 ticks (DR-0016)
+max_quantity: "1000.0000"  # 10,000,000 lots (DR-0016)
 min_notional: "10.000000"  # 10,000,000 USDC atomic units
 fee_schedule_id: 1         # see section 5
 ```
@@ -127,11 +129,11 @@ Each fill consumes its notional plus fee (buyer) or its base quantity (seller) f
 4. Check `N ≥ min_notional` at the limit or cap price → `below_min_notional`.
 5. Reserve. Insufficient available balance → `insufficient_balance`, with nothing reserved.
 
-All money arithmetic in services uses checked operations; panicking operators (`+`, `-`, `*` on `Money`, `assert_eq!` on scale) are replaced in M1-E01-T01. Balances may never become negative: the ledger rejects such postings and the database `CHECK` constraint enforces it again.
+All money arithmetic in services uses checked operations. The panicking `Money` operators (`+`, `-`, `*` and `assert_eq!` on scale) were removed in M1-E01-T01; callers use `checked_add`, `checked_sub` and `checked_mul`. Balances may never become negative: the ledger rejects such postings and the database `CHECK` constraint enforces it again.
 
 ## 7. Order and cancel examples
 
-All examples are for `market_id = 2` with the section 3 parameters, confirmed spot base rates and the confirmed section 5 fee rules. The price-band and maximum-quantity rows in 7.4 use the proposed U-04 bounds. Paths are the proposed `v1` gateway API. All requests carry a valid session for the stated account. Prices such as 65,000 are synthetic arithmetic fixtures, not SOL market quotes or recommended trading prices.
+All examples are for `market_id = 2` with the section 3 parameters, confirmed spot base rates and the confirmed section 5 fee rules. The price-band and maximum-quantity rows in 7.4 use the DR-0016 bounds. Paths are the proposed `v1` gateway API. All requests carry a valid session for the stated account. Prices such as 65,000 are synthetic arithmetic fixtures, not SOL market quotes or recommended trading prices.
 
 ### 7.1 Valid limit buy
 
@@ -226,4 +228,5 @@ Planning review by Ali Ahmadi, who holds the ledger, matching and API roles (DR-
 - [x] Ali Ahmadi confirmed spot base maker/taker rates in DR-0007.
 - [x] Fee asset and calculation policy confirmed (DR-0015; resolves U-03).
 - [x] Market decimals, tick, lot and minimum notional confirmed (DR-0014).
-- [ ] Absolute price bounds and maximum order size decided (U-04), before numeric validation is implemented.
+- [x] Absolute price bounds and maximum order size decided (DR-0016; resolves U-04), before numeric validation is implemented.
+- [x] Supported order semantics confirmed (DR-0017, confirming DR-0101).

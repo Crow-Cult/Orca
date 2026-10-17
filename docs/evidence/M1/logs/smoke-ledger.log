@@ -1,0 +1,10 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling ledger v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger)
+   Compiling ledger-service v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger-service)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.78s
+warning: the following packages contain code that will be rejected by a future version of Rust: sqlx-postgres v0.7.4
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running `/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/c9be557b80006707dd829913cde7f6bd/cargo-target/debug/ledger-service`
+2026-10-17T09:43:47.376591Z  INFO ledger_service: Ledger gRPC service listening on 0.0.0.0:50052

@@ -96,6 +96,7 @@ impl TradeReadModel {
     }
 
     /// Insert a trade record (idempotent)
+    #[allow(clippy::too_many_arguments)]
     async fn insert_trade(
         &self,
         trade_id: TradeId,
@@ -143,7 +144,7 @@ impl TradeReadModel {
         .bind(quote_amount.amount)
         .bind(quote_amount.scale as i32)
         .bind(executed_at_ns)
-        .bind(&event_uuid)
+        .bind(event_uuid)
         .bind(event_sequence as i64)
         .execute(self.pool.as_ref())
         .await
@@ -440,7 +441,7 @@ impl TradeReadModel {
 
         Ok(TradeSnapshot {
             trade_id: TradeId(row.get::<i64, _>("trade_id") as u64),
-            market_id: MarketId(row.get::<i64, _>("market_id") as u64),
+            market_id: MarketId(row.get::<i64, _>("market_id") as u32),
             maker_order_id: OrderId(row.get::<i64, _>("maker_order_id") as u64),
             taker_order_id: OrderId(row.get::<i64, _>("taker_order_id") as u64),
             buyer_id: UserId(row.get::<i64, _>("buyer_id") as u64),

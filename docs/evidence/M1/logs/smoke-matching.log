@@ -1,0 +1,13 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+   Compiling matching v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/matching)
+   Compiling matching-service v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/matching-service)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.14s
+warning: the following packages contain code that will be rejected by a future version of Rust: sqlx-postgres v0.7.4
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running `/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/c9be557b80006707dd829913cde7f6bd/cargo-target/debug/matching-service`
+2026-10-17T09:43:48.081750Z  INFO matching_service: market loaded market_id=2 symbol=SOL/USDC config_version=1 status=Active
+2026-10-17T09:43:48.081825Z  INFO matching_service: market configuration loaded from /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/core/../../config/markets.toml
+2026-10-17T09:43:48.082050Z  INFO matching_service: Matching gRPC service listening on 0.0.0.0:50051

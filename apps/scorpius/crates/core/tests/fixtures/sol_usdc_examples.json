@@ -1,0 +1,98 @@
+{
+  "source": "docs/specs/markets-money-identity.md section 7; market_id 2 SOL/USDC; prices are synthetic arithmetic fixtures, not market quotes",
+  "market_id": 2,
+  "fee_rates_ppm": { "maker": 400, "taker": 700 },
+  "valid_limit_buy": {
+    "request": {
+      "market_id": 2,
+      "client_order_id": "a-0001",
+      "side": "buy",
+      "type": "limit",
+      "time_in_force": "gtc",
+      "price": "65000.00",
+      "quantity": "0.0150"
+    },
+    "price_ticks": 6500000,
+    "quantity_lots": 150,
+    "notional": 975000000,
+    "fee_reserve": 682501,
+    "reserve_asset_id": 4,
+    "reserve": 975682501,
+    "reserve_display": "975.682501"
+  },
+  "valid_limit_sell": {
+    "request": {
+      "market_id": 2,
+      "client_order_id": "b-0001",
+      "side": "sell",
+      "type": "limit",
+      "time_in_force": "gtc",
+      "price": "64990.00",
+      "quantity": "0.0100"
+    },
+    "price_ticks": 6499000,
+    "quantity_lots": 100,
+    "reserve_asset_id": 3,
+    "reserve": 10000000,
+    "reserve_display": "0.010000000"
+  },
+  "fills": [
+    {
+      "role": "taker",
+      "price": "64990.00",
+      "price_ticks": 6499000,
+      "quantity": "0.0100",
+      "quantity_lots": 100,
+      "notional": 649900000,
+      "fee": 454930,
+      "reservation_left": 325327571
+    },
+    {
+      "role": "maker",
+      "price": "65000.00",
+      "price_ticks": 6500000,
+      "quantity": "0.0050",
+      "quantity_lots": 50,
+      "notional": 325000000,
+      "fee": 130000,
+      "reservation_left": 197571
+    }
+  ],
+  "final_release": 197571,
+  "final_release_display": "0.197571",
+  "buyer_base_received": 15000000,
+  "buyer_total_debit": 975484930,
+  "fill_1_maker_seller_proceeds": 649640040,
+  "rounding": {
+    "price": "65000.01",
+    "price_ticks": 6500001,
+    "quantity_lots": 1,
+    "notional": 6500001,
+    "taker_fee": 4551
+  },
+  "cancel_after_fill_1": {
+    "filled_quantity": "0.0100",
+    "release": 325327571,
+    "release_display": "325.327571"
+  },
+  "rejections": [
+    { "override": { "price": "65000.005" }, "code": "invalid_price_tick" },
+    { "override": { "quantity": "0.00015" }, "code": "invalid_quantity_lot" },
+    { "override": { "price": "6.5e4" }, "code": "invalid_request" },
+    { "override": { "price": "-65000.00" }, "code": "invalid_request" },
+    { "override": { "price": "20000000.00" }, "code": "price_out_of_band" },
+    { "override": { "price": "0.99" }, "code": "price_out_of_band" },
+    { "override": { "price": "0.00" }, "code": "price_out_of_band" },
+    { "override": { "quantity": "2000.0000" }, "code": "quantity_out_of_range" },
+    { "override": { "quantity": "0.0000" }, "code": "quantity_out_of_range" },
+    { "override": { "quantity": "0.0001" }, "code": "below_min_notional" },
+    { "override": { "type": "market", "price": null }, "code": "unsupported_order_type" },
+    { "override": { "time_in_force": "fok" }, "code": "unsupported_order_type" },
+    { "override": { "time_in_force": "ioc" }, "code": "unsupported_order_type" },
+    { "override": { "market_id": 999 }, "code": "unknown_market" },
+    { "override": { "market_id": 1 }, "code": "unknown_market" },
+    { "override": { "price": null }, "code": "invalid_request" },
+    { "override": { "account_id": "77" }, "code": "invalid_request", "layer": "gateway" },
+    { "override": { "user_id": "77" }, "code": "invalid_request", "layer": "gateway" }
+  ]
+}

@@ -11,9 +11,9 @@ mod handlers;
 mod state;
 
 use axum::Router;
+use sqlx::postgres::PgPoolOptions;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use sqlx::postgres::PgPoolOptions;
 
 use state::AppState;
 
@@ -40,7 +40,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let app = Router::new()
         .route("/health", axum::routing::get(health_check))
-        .route("/balances/:user_id", axum::routing::get(handlers::get_user_balances))
+        .route(
+            "/balances/:user_id",
+            axum::routing::get(handlers::get_user_balances),
+        )
         .route(
             "/balances/:user_id/:asset",
             axum::routing::get(handlers::get_balance),

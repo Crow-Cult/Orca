@@ -1,6 +1,7 @@
+use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
-use scorpius_core::Money;
+use scorpius_core::{Money, MoneyError};
 
 #[derive(Debug, Clone)]
 pub struct Balance {
@@ -8,12 +9,63 @@ pub struct Balance {
     pub locked: Money,
 }
 
+/// Maps checked-arithmetic failures to the ledger's string error codes.
+pub(crate) fn money_error_code(error: MoneyError) -> &'static str {
+    match error {
+        MoneyError::ScaleMismatch { .. } => "scale_mismatch",
+        MoneyError::Overflow => "amount_out_of_range",
+    }
+}
+
+/// `true` when `have < need`; amounts with different scales are an error.
+pub(crate) fn is_less(have: Money, need: Money) -> Result<bool, &'static str> {
+    have.checked_cmp(need)
+        .map(|ordering| ordering == Ordering::Less)
+        .map_err(money_error_code)
+}
+
 impl Balance {
     pub fn new(zero: Money) -> Self {
         Self {
-            available: zero.clone(),
+            available: zero,
             locked: zero,
         }
+    }
+
+    // Each helper computes every new value before assigning, so a failed
+    // operation leaves the balance unchanged.
+
+    pub fn credit_available(&mut self, amount: Money) -> Result<(), MoneyError> {
+        self.available = self.available.checked_add(amount)?;
+        Ok(())
+    }
+
+    pub fn debit_available(&mut self, amount: Money) -> Result<(), MoneyError> {
+        self.available = self.available.checked_sub(amount)?;
+        Ok(())
+    }
+
+    pub fn debit_locked(&mut self, amount: Money) -> Result<(), MoneyError> {
+        self.locked = self.locked.checked_sub(amount)?;
+        Ok(())
+    }
+
+    /// Moves `amount` from available to locked.
+    pub fn lock(&mut self, amount: Money) -> Result<(), MoneyError> {
+        let available = self.available.checked_sub(amount)?;
+        let locked = self.locked.checked_add(amount)?;
+        self.available = available;
+        self.locked = locked;
+        Ok(())
+    }
+
+    /// Moves `amount` from locked to available.
+    pub fn unlock(&mut self, amount: Money) -> Result<(), MoneyError> {
+        let locked = self.locked.checked_sub(amount)?;
+        let available = self.available.checked_add(amount)?;
+        self.available = available;
+        self.locked = locked;
+        Ok(())
     }
 }
 
@@ -24,6 +76,12 @@ pub struct Ledger {
 
     /// Idempotency keys (request_id / trade_id)
     pub(crate) processed_requests: HashSet<String>,
+}
+
+impl Default for Ledger {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Ledger {
@@ -60,7 +118,7 @@ impl Ledger {
             return Ok(());
         }
         let balance = self.balance_mut(user, asset, Money::new(0, amount.scale));
-        balance.available = balance.available + amount;
+        balance.credit_available(amount).map_err(money_error_code)?;
         self.processed_requests.insert(request_id.to_string());
         Ok(())
     }
@@ -78,12 +136,11 @@ impl Ledger {
 
         let balance = self.balance_mut(user, asset, Money::new(0, amount.scale));
 
-        if balance.available < amount {
+        if is_less(balance.available, amount)? {
             return Err("insufficient_funds");
         }
 
-        balance.available = balance.available - amount;
-        balance.locked = balance.locked + amount;
+        balance.lock(amount).map_err(money_error_code)?;
 
         self.processed_requests.insert(request_id.to_string());
         Ok(())
@@ -102,17 +159,17 @@ impl Ledger {
 
         let balance = self.balance_mut(user, asset, Money::new(0, amount.scale));
 
-        if balance.locked < amount {
+        if is_less(balance.locked, amount)? {
             return Err("insufficient_locked_funds");
         }
 
-        balance.locked = balance.locked - amount;
-        balance.available = balance.available + amount;
+        balance.unlock(amount).map_err(money_error_code)?;
 
         self.processed_requests.insert(request_id.to_string());
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn settle_trade(
         &mut self,
         trade_id: &str,
@@ -131,31 +188,39 @@ impl Ledger {
         {
             let buyer_quote =
                 self.balance_mut(buyer, quote_asset, Money::new(0, quote_amount.scale));
-            if buyer_quote.locked < quote_amount {
+            if is_less(buyer_quote.locked, quote_amount)? {
                 return Err("buyer_locked_insufficient");
             }
-            buyer_quote.locked = buyer_quote.locked - quote_amount;
+            buyer_quote
+                .debit_locked(quote_amount)
+                .map_err(money_error_code)?;
         }
 
         {
             let buyer_base = self.balance_mut(buyer, base_asset, Money::new(0, base_amount.scale));
-            buyer_base.available = buyer_base.available + base_amount;
+            buyer_base
+                .credit_available(base_amount)
+                .map_err(money_error_code)?;
         }
 
         // Seller: locked base -> quote available
         {
             let seller_base =
                 self.balance_mut(seller, base_asset, Money::new(0, base_amount.scale));
-            if seller_base.locked < base_amount {
+            if is_less(seller_base.locked, base_amount)? {
                 return Err("seller_locked_insufficient");
             }
-            seller_base.locked = seller_base.locked - base_amount;
+            seller_base
+                .debit_locked(base_amount)
+                .map_err(money_error_code)?;
         }
 
         {
             let seller_quote =
                 self.balance_mut(seller, quote_asset, Money::new(0, quote_amount.scale));
-            seller_quote.available = seller_quote.available + quote_amount;
+            seller_quote
+                .credit_available(quote_amount)
+                .map_err(money_error_code)?;
         }
 
         self.processed_requests.insert(trade_id.to_string());

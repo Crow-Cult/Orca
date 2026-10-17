@@ -55,10 +55,12 @@ impl OrderSnapshot {
             money
         } else if money.scale < target_scale {
             let scale_diff = target_scale - money.scale;
-            Money::new(money.amount * 10i64.pow(scale_diff), target_scale)
+            let factor = 10i64.saturating_pow(scale_diff);
+            Money::new(money.amount.saturating_mul(factor), target_scale)
         } else {
             let scale_diff = money.scale - target_scale;
-            Money::new(money.amount / 10i64.pow(scale_diff), target_scale)
+            let factor = 10i64.saturating_pow(scale_diff).max(1);
+            Money::new(money.amount / factor, target_scale)
         }
     }
 }

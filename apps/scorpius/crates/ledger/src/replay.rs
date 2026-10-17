@@ -1,14 +1,22 @@
 use crate::core::Ledger;
 use crate::event_store::{EventStore, EventStoreError, EventStoreResult};
-use scorpius_core::{ledger_event::LedgerEvent, Money};
+use scorpius_core::{ledger_event::LedgerEvent, Money, MoneyError};
+
+fn money_event_error(error: MoneyError) -> EventStoreError {
+    EventStoreError::InvalidEvent(error.to_string())
+}
+
+fn is_less_event(have: Money, need: Money) -> Result<bool, EventStoreError> {
+    have.checked_cmp(need)
+        .map(|ordering| ordering == std::cmp::Ordering::Less)
+        .map_err(money_event_error)
+}
 
 /// Replay events to rebuild ledger state
 ///
 /// This function deterministically rebuilds the entire ledger state
 /// by replaying all events in sequence order.
-pub async fn replay_events<E: EventStore>(
-    event_store: &E,
-) -> EventStoreResult<Ledger> {
+pub async fn replay_events<E: EventStore>(event_store: &E) -> EventStoreResult<Ledger> {
     let mut ledger = Ledger::new();
 
     // Load all events in sequence order
@@ -62,12 +70,11 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
             }
 
             // Update balance
-            let balance = ledger.balance_mut(
-                &user_id.to_string(),
-                asset,
-                Money::new(0, amount.scale),
-            );
-            balance.available = balance.available + *amount;
+            let balance =
+                ledger.balance_mut(&user_id.to_string(), asset, Money::new(0, amount.scale));
+            balance
+                .credit_available(*amount)
+                .map_err(money_event_error)?;
 
             // Mark as processed
             ledger.processed_requests.insert(metadata.event_id.clone());
@@ -84,21 +91,20 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
                 return Ok(());
             }
 
-            let balance = ledger.balance_mut(
-                &user_id.to_string(),
-                asset,
-                Money::new(0, amount.scale),
-            );
+            let balance =
+                ledger.balance_mut(&user_id.to_string(), asset, Money::new(0, amount.scale));
 
             // Validate sufficient balance
-            if balance.available < *amount {
+            if is_less_event(balance.available, *amount)? {
                 return Err(EventStoreError::InvalidEvent(format!(
                     "Insufficient funds for withdrawal: user={}, asset={}, available={:?}, requested={:?}",
                     user_id, asset, balance.available, amount
                 )));
             }
 
-            balance.available = balance.available - *amount;
+            balance
+                .debit_available(*amount)
+                .map_err(money_event_error)?;
             ledger.processed_requests.insert(metadata.event_id.clone());
         }
 
@@ -114,21 +120,17 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
                 return Ok(());
             }
 
-            let balance = ledger.balance_mut(
-                &user_id.to_string(),
-                asset,
-                Money::new(0, amount.scale),
-            );
+            let balance =
+                ledger.balance_mut(&user_id.to_string(), asset, Money::new(0, amount.scale));
 
-            if balance.available < *amount {
+            if is_less_event(balance.available, *amount)? {
                 return Err(EventStoreError::InvalidEvent(format!(
                     "Insufficient funds for reservation: user={}, asset={}, available={:?}, requested={:?}",
                     user_id, asset, balance.available, amount
                 )));
             }
 
-            balance.available = balance.available - *amount;
-            balance.locked = balance.locked + *amount;
+            balance.lock(*amount).map_err(money_event_error)?;
             ledger.processed_requests.insert(request_id.clone());
         }
 
@@ -143,26 +145,22 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
                 return Ok(());
             }
 
-            let balance = ledger.balance_mut(
-                &user_id.to_string(),
-                asset,
-                Money::new(0, amount.scale),
-            );
+            let balance =
+                ledger.balance_mut(&user_id.to_string(), asset, Money::new(0, amount.scale));
 
-            if balance.locked < *amount {
+            if is_less_event(balance.locked, *amount)? {
                 return Err(EventStoreError::InvalidEvent(format!(
                     "Insufficient locked funds for release: user={}, asset={}, locked={:?}, requested={:?}",
                     user_id, asset, balance.locked, amount
                 )));
             }
 
-            balance.locked = balance.locked - *amount;
-            balance.available = balance.available + *amount;
+            balance.unlock(*amount).map_err(money_event_error)?;
             ledger.processed_requests.insert(request_id.clone());
         }
 
         LedgerEvent::TradeSettled {
-            metadata,
+            metadata: _,
             trade_id,
             buyer_id,
             seller_id,
@@ -184,14 +182,16 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
                     Money::new(0, quote_amount.scale),
                 );
 
-                if buyer_quote.locked < *quote_amount {
+                if is_less_event(buyer_quote.locked, *quote_amount)? {
                     return Err(EventStoreError::InvalidEvent(format!(
                         "Buyer locked insufficient for trade: buyer={}, asset={}, locked={:?}, required={:?}",
                         buyer_id, quote_asset, buyer_quote.locked, quote_amount
                     )));
                 }
 
-                buyer_quote.locked = buyer_quote.locked - *quote_amount;
+                buyer_quote
+                    .debit_locked(*quote_amount)
+                    .map_err(money_event_error)?;
             }
 
             {
@@ -200,7 +200,9 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
                     base_asset,
                     Money::new(0, base_amount.scale),
                 );
-                buyer_base.available = buyer_base.available + *base_amount;
+                buyer_base
+                    .credit_available(*base_amount)
+                    .map_err(money_event_error)?;
             }
 
             // Seller: locked base -> available quote
@@ -211,14 +213,16 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
                     Money::new(0, base_amount.scale),
                 );
 
-                if seller_base.locked < *base_amount {
+                if is_less_event(seller_base.locked, *base_amount)? {
                     return Err(EventStoreError::InvalidEvent(format!(
                         "Seller locked insufficient for trade: seller={}, asset={}, locked={:?}, required={:?}",
                         seller_id, base_asset, seller_base.locked, base_amount
                     )));
                 }
 
-                seller_base.locked = seller_base.locked - *base_amount;
+                seller_base
+                    .debit_locked(*base_amount)
+                    .map_err(money_event_error)?;
             }
 
             {
@@ -227,7 +231,9 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
                     quote_asset,
                     Money::new(0, quote_amount.scale),
                 );
-                seller_quote.available = seller_quote.available + *quote_amount;
+                seller_quote
+                    .credit_available(*quote_amount)
+                    .map_err(money_event_error)?;
             }
 
             ledger.processed_requests.insert(trade_id.clone());
@@ -235,13 +241,4 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
     }
 
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use scorpius_core::{ledger_event::EventMetadata, UserId};
-    use std::collections::HashMap;
-
-    // Test helpers would go here
 }

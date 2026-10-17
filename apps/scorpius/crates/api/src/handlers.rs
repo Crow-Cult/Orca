@@ -77,10 +77,18 @@ fn format_money(money: Money) -> String {
 
 /// Convert BalanceSnapshot to BalanceResponse
 fn balance_to_response(snapshot: BalanceSnapshot) -> BalanceResponse {
-    let total = Money::new(
-        snapshot.available.amount + snapshot.locked.amount,
-        snapshot.available.scale.max(snapshot.locked.scale),
-    );
+    let total = snapshot
+        .available
+        .checked_add(snapshot.locked)
+        .unwrap_or_else(|_| {
+            Money::new(
+                snapshot
+                    .available
+                    .amount
+                    .saturating_add(snapshot.locked.amount),
+                snapshot.available.scale.max(snapshot.locked.scale),
+            )
+        });
 
     BalanceResponse {
         user_id: snapshot.user_id.0,
@@ -102,17 +110,18 @@ pub async fn get_user_balances(
     Path(user_id_str): Path<String>,
 ) -> Result<Json<UserBalancesResponse>, (StatusCode, Json<ErrorResponse>)> {
     // Parse user_id
-    let user_id = u64::from_str(&user_id_str)
-        .map(UserId)
-        .map_err(|_| {
-            (
-                StatusCode::BAD_REQUEST,
-                Json(ErrorResponse {
-                    error: "Invalid user_id".to_string(),
-                    details: Some(format!("user_id must be a valid number, got: {}", user_id_str)),
-                }),
-            )
-        })?;
+    let user_id = u64::from_str(&user_id_str).map(UserId).map_err(|_| {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                error: "Invalid user_id".to_string(),
+                details: Some(format!(
+                    "user_id must be a valid number, got: {}",
+                    user_id_str
+                )),
+            }),
+        )
+    })?;
 
     // Query balances from read model
     let balances = state
@@ -140,10 +149,8 @@ pub async fn get_user_balances(
         ));
     }
 
-    let balance_responses: Vec<BalanceResponse> = balances
-        .into_iter()
-        .map(balance_to_response)
-        .collect();
+    let balance_responses: Vec<BalanceResponse> =
+        balances.into_iter().map(balance_to_response).collect();
 
     Ok(Json(UserBalancesResponse {
         user_id: user_id.0,
@@ -162,17 +169,18 @@ pub async fn get_balance(
     Path((user_id_str, asset)): Path<(String, String)>,
 ) -> Result<Json<BalanceResponse>, (StatusCode, Json<ErrorResponse>)> {
     // Parse user_id
-    let user_id = u64::from_str(&user_id_str)
-        .map(UserId)
-        .map_err(|_| {
-            (
-                StatusCode::BAD_REQUEST,
-                Json(ErrorResponse {
-                    error: "Invalid user_id".to_string(),
-                    details: Some(format!("user_id must be a valid number, got: {}", user_id_str)),
-                }),
-            )
-        })?;
+    let user_id = u64::from_str(&user_id_str).map(UserId).map_err(|_| {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                error: "Invalid user_id".to_string(),
+                details: Some(format!(
+                    "user_id must be a valid number, got: {}",
+                    user_id_str
+                )),
+            }),
+        )
+    })?;
 
     // Query balance from read model
     let balance = state

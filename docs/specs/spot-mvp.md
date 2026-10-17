@@ -18,9 +18,9 @@ An invite-only private beta of one spot market, **SOL/USDC**, with **separate mo
 | A4 | Solana-only wallet deposits/withdrawals on test network; no mainnet funds | Confirmed scope | DR-0010 | Custody/signing choice U-01 is now needed before adapter implementation |
 | A5 | No test balance has real monetary value; only reconciled Devnet-backed balances can leave for Devnet wallets | Scope confirmed; isolation design proposed | DR-0010 / DR-0112 | Mock funds never become externally backed funds; beta wording U-09 |
 | A6 | Audience is invite-only | Confirmed | DR-0004 | Cohort size and selection are U-05; KPI plan uses the first 30 invited non-staff users |
-| A7 | Supported orders: limit GTC, price-capped IOC, cancel, partial fills | Proposed | DR-0101 | Current engine has no time-in-force and panics on unpriced market orders |
+| A7 | Supported orders: limit GTC, price-capped IOC, cancel, partial fills | Confirmed | DR-0101 / DR-0017 | IOC execution is M2-E02-T01; until then the serving path rejects IOC with `unsupported_order_type` |
 | A8 | Off-chain services; Postgres is authoritative; Redis is cache only | Proposed | DR-0102 | Current serving binaries are in-memory ([runtime map](../services/runtime-map.md)) |
-| A9 | Identity reuses Supabase auth; one user maps to one trading account | Proposed | DR-0103 | Gateway currently trusts a client-supplied `user_id` |
+| A9 | Identity reuses Supabase auth; one user maps to one trading account | Proposed | DR-0103 | Gateway rejects `user_id` in bodies; trusted-test header maps to `account_id` when `SCORPIUS_TRUSTED_TEST_IDENTITY=1`. JWT verification is M2-E01-T01 |
 | A10 | Portfolio imports are never spendable | Proposed | DR-0104 | |
 | A11 | Spot maker 0.040%; taker 0.070%, charged in USDC, cumulative per order and role, rounded up | Confirmed | DR-0007, DR-0015 | U-03 resolved; see [fee schedule](fee-schedule.md) |
 | A12 | Self-trade prevention scope and action | Unresolved | U-02 | |
@@ -108,4 +108,4 @@ Every API response and UI state must distinguish these cases. Proposed HTTP mapp
 
 ## 9. Unresolved decisions
 
-Tracked with owner roles and due milestones in the [decision register](../decisions/README.md#unresolved-decisions): U-01 custody, U-02 self-trade prevention, U-03 fees (resolved by DR-0015), U-04 price bounds and maximum order size (decimals, tick, lot and minimum notional confirmed by DR-0014), U-05 cohort, U-06 faucet amounts and resets, U-07 durability policy (resolved by DR-0011), U-13 storage-loss recovery targets, U-08 owners and capacity (resolved by DR-0006), U-09 beta terms, U-10 cancel-all, U-11 independent review for implementation (M0 planning exception DR-0013).
+Tracked with owner roles and due milestones in the [decision register](../decisions/README.md#unresolved-decisions): U-01 custody, U-02 self-trade prevention, U-03 fees (resolved by DR-0015), U-04 market parameters (resolved by DR-0014 and DR-0016), U-05 cohort, U-06 faucet amounts and resets, U-07 durability policy (resolved by DR-0011), U-13 storage-loss recovery targets, U-08 owners and capacity (resolved by DR-0006), U-09 beta terms, U-10 cancel-all, U-11 independent review for implementation (M0 planning exception DR-0013).

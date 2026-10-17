@@ -8,12 +8,11 @@ This defines the trust zones, authentication, authorization, internal-service ex
 
 | Gap | Where | Required by |
 | --- | --- | --- |
-| Gateway trusts `user_id` from the request body; no authentication | `gateway-service` `place_order`, `ledger_deposit` | M2-E01-T01 |
-| `POST /ledger/deposit` credits any amount to any user, unauthenticated | `gateway-service` | M2-E01-T02 |
+| No session verification; trusted-test header is the only identity when `SCORPIUS_TRUSTED_TEST_IDENTITY=1` | `gateway-service` `place_order`, `ledger_deposit` | M2-E01-T01 |
+| `POST /ledger/deposit` credits any amount to the resolved account | `gateway-service` | M2-E01-T02 |
 | `GET /ledger` returns every account's balances | `gateway-service` | M2-E01-T02 |
-| gRPC `CancelOrder` takes only `order_id`, with no owner check | `matching` gRPC adapter | M1-E01-T02, M2-E01-T02 |
 | gRPC services bind `0.0.0.0` without TLS and expose reflection | `matching-service`, `ledger-service` | M2-E01-T02 |
-| Idempotency keys are process-global, so two accounts can collide | `gateway-service` idempotency store | M1-E04-T01 |
+| Idempotency claims are in-memory (survive only for the process) | `gateway-service` idempotency store | M1-E04-T01 |
 | Balance API exposes balances for any `user_id` in the path | `api` | M2-E03-T01 |
 
 These are acceptable only on a developer machine with test data.

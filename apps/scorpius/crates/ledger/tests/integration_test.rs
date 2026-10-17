@@ -6,6 +6,11 @@
 //! Run with: cargo test --test integration_test
 //!
 //! Enable detailed logging: RUST_LOG=debug cargo test --test integration_test
+//!
+//! `TEST_MUTEX` serializes tests that share one database; holding the std Mutex
+//! across awaits is intentional. `get_all_sequences` is a debug helper.
+
+#![allow(dead_code, clippy::await_holding_lock)]
 
 use ledger::balance_read_model::BalanceReadModel;
 use ledger::ledger_with_events::EventSourcedLedger;
