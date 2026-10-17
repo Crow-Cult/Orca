@@ -7,22 +7,17 @@ This guide explains how to test the implemented features of Scorpius Exchange.
 ### 1. Setup Database
 
 ```bash
-# Using Docker
-docker run --name scorpius-postgres \
-  -e POSTGRES_PASSWORD=postgres \
-  -e POSTGRES_DB=scorpius_test \
-  -p 5432:5432 \
-  -d postgres:15
-
-# Run schema migration
-docker exec -i scorpius-postgres psql -U postgres -d scorpius_test < infra/db/migrations/schema.sql
+# Disposable Postgres on 127.0.0.1:55432; schema.sql is applied on first start
+./scripts/test_db.sh up
 ```
+
+See [README.md](README.md#reset-and-cleanup) for `status`, `reset`, `down` and `destroy`.
 
 ### 2. Run All Tests
 
 ```bash
-# Set database URL
-export DATABASE_URL=postgresql://postgres:postgres@localhost/scorpius_test
+# Set database URL (name must end in _test; the scripts and ledger tests refuse others)
+export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test
 
 # Run the test script
 ./scripts/test_all.sh
@@ -189,18 +184,18 @@ After verifying these tests pass, you can:
 ### Database Connection Issues
 
 ```bash
-# Check if PostgreSQL is running
-docker ps | grep postgres
+# Check if the test PostgreSQL is running
+./scripts/test_db.sh status
 
 # Test connection
-psql postgresql://postgres:postgres@localhost/scorpius_test -c "SELECT 1"
+psql postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test -c "SELECT 1"
 ```
 
 ### Schema Issues
 
 ```bash
-# Re-run schema migration
-psql postgresql://postgres:postgres@localhost/scorpius_test -f infra/db/migrations/schema.sql
+# Recreate the test database with a fresh schema
+./scripts/test_db.sh reset
 ```
 
 ### Test Failures

@@ -1,0 +1,359 @@
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/api/src/handlers.rs:102:
+     Path(user_id_str): Path<String>,
+ ) -> Result<Json<UserBalancesResponse>, (StatusCode, Json<ErrorResponse>)> {
+     // Parse user_id
+-    let user_id = u64::from_str(&user_id_str)
+-        .map(UserId)
+-        .map_err(|_| {
+-            (
+-                StatusCode::BAD_REQUEST,
+-                Json(ErrorResponse {
+-                    error: "Invalid user_id".to_string(),
+-                    details: Some(format!("user_id must be a valid number, got: {}", user_id_str)),
+-                }),
+-            )
+-        })?;
++    let user_id = u64::from_str(&user_id_str).map(UserId).map_err(|_| {
++        (
++            StatusCode::BAD_REQUEST,
++            Json(ErrorResponse {
++                error: "Invalid user_id".to_string(),
++                details: Some(format!(
++                    "user_id must be a valid number, got: {}",
++                    user_id_str
++                )),
++            }),
++        )
++    })?;
+ 
+     // Query balances from read model
+     let balances = state
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/api/src/handlers.rs:140:
+         ));
+     }
+ 
+-    let balance_responses: Vec<BalanceResponse> = balances
+-        .into_iter()
+-        .map(balance_to_response)
+-        .collect();
++    let balance_responses: Vec<BalanceResponse> =
++        balances.into_iter().map(balance_to_response).collect();
+ 
+     Ok(Json(UserBalancesResponse {
+         user_id: user_id.0,
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/api/src/handlers.rs:162:
+     Path((user_id_str, asset)): Path<(String, String)>,
+ ) -> Result<Json<BalanceResponse>, (StatusCode, Json<ErrorResponse>)> {
+     // Parse user_id
+-    let user_id = u64::from_str(&user_id_str)
+-        .map(UserId)
+-        .map_err(|_| {
+-            (
+-                StatusCode::BAD_REQUEST,
+-                Json(ErrorResponse {
+-                    error: "Invalid user_id".to_string(),
+-                    details: Some(format!("user_id must be a valid number, got: {}", user_id_str)),
+-                }),
+-            )
+-        })?;
++    let user_id = u64::from_str(&user_id_str).map(UserId).map_err(|_| {
++        (
++            StatusCode::BAD_REQUEST,
++            Json(ErrorResponse {
++                error: "Invalid user_id".to_string(),
++                details: Some(format!(
++                    "user_id must be a valid number, got: {}",
++                    user_id_str
++                )),
++            }),
++        )
++    })?;
+ 
+     // Query balance from read model
+     let balance = state
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/api/src/main.rs:11:
+ mod state;
+ 
+ use axum::Router;
++use sqlx::postgres::PgPoolOptions;
+ use std::net::SocketAddr;
+ use std::sync::Arc;
+-use sqlx::postgres::PgPoolOptions;
+ 
+ use state::AppState;
+ 
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/api/src/main.rs:40:
+ 
+     let app = Router::new()
+         .route("/health", axum::routing::get(health_check))
+-        .route("/balances/:user_id", axum::routing::get(handlers::get_user_balances))
++        .route(
++            "/balances/:user_id",
++            axum::routing::get(handlers::get_user_balances),
++        )
+         .route(
+             "/balances/:user_id/:asset",
+             axum::routing::get(handlers::get_balance),
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/api/src/state.rs:1:
+-use std::sync::Arc;
+ use ledger::balance_read_model::BalanceReadModel;
++use std::sync::Arc;
+ 
+ /// Application state shared across all handlers
+ #[derive(Clone)]
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/core/src/ids.rs:1:
+-use std::fmt;
+ use serde::{Deserialize, Serialize};
++use std::fmt;
+ 
+ macro_rules! id_type {
+     ($name:ident) => {
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/core/src/money.rs:1:
+-use std::ops::{Add, Mul, Sub};
+ use serde::{Deserialize, Serialize};
++use std::ops::{Add, Mul, Sub};
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+ pub struct Money {
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/grpc.rs:78:
+             base,
+             quote,
+         ) {
+-            Ok(_) =>         Ok(Response::new(SettleTradeResponse { success: true })),
++            Ok(_) => Ok(Response::new(SettleTradeResponse { success: true })),
+             Err(_) => Ok(Response::new(SettleTradeResponse { success: false })),
+         }
+     }
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/ledger_with_events.rs:26:
+     /// Create a new event-sourced ledger
+     ///
+     /// State is rebuilt by replaying all events from the store.
+-    pub async fn new(
+-        event_store: Arc<E>,
+-        source: String,
+-    ) -> EventStoreResult<Self> {
++    pub async fn new(event_store: Arc<E>, source: String) -> EventStoreResult<Self> {
+         // Replay all events to rebuild state
+         let state = crate::replay::replay_events(event_store.as_ref()).await?;
+ 
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/ledger_with_events.rs:41:
+     }
+ 
+     /// Create from existing state (for testing or migration scenarios)
+-    pub fn from_state(
+-        state: Ledger,
+-        event_store: Arc<E>,
+-        source: String,
+-    ) -> Self {
++    pub fn from_state(state: Ledger, event_store: Arc<E>, source: String) -> Self {
+         Self {
+             state,
+             event_store,
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/ledger_with_events.rs:107:
+         correlation_id: Option<String>,
+     ) -> EventStoreResult<()> {
+         // Validate sufficient balance
+-        let balance = self.state.balance_mut(
+-            &user_id.to_string(),
+-            &asset,
+-            Money::new(0, amount.scale),
+-        );
++        let balance =
++            self.state
++                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
+ 
+         if balance.available < amount {
+             return Err(EventStoreError::InvalidEvent(format!(
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/ledger_with_events.rs:162:
+         }
+ 
+         // Validate sufficient balance
+-        let balance = self.state.balance_mut(
+-            &user_id.to_string(),
+-            &asset,
+-            Money::new(0, amount.scale),
+-        );
++        let balance =
++            self.state
++                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
+ 
+         if balance.available < amount {
+             return Err(EventStoreError::InvalidEvent(format!(
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/ledger_with_events.rs:214:
+             return Ok(());
+         }
+ 
+-        let balance = self.state.balance_mut(
+-            &user_id.to_string(),
+-            &asset,
+-            Money::new(0, amount.scale),
+-        );
++        let balance =
++            self.state
++                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
+ 
+         if balance.locked < amount {
+             return Err(EventStoreError::InvalidEvent(format!(
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/ledger_with_events.rs:357:
+             return Ok(());
+         }
+ 
+-        let balance = self.state.balance_mut(
+-            &user_id.to_string(),
+-            &asset,
+-            Money::new(0, amount.scale),
+-        );
++        let balance =
++            self.state
++                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
+         balance.available = balance.available + amount;
+         self.state.processed_requests.insert(event_id.to_string());
+         Ok(())
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/ledger_with_events.rs:378:
+             return Ok(());
+         }
+ 
+-        let balance = self.state.balance_mut(
+-            &user_id.to_string(),
+-            &asset,
+-            Money::new(0, amount.scale),
+-        );
++        let balance =
++            self.state
++                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
+         balance.available = balance.available - amount;
+         self.state.processed_requests.insert(event_id.to_string());
+         Ok(())
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/ledger_with_events.rs:399:
+             return Ok(());
+         }
+ 
+-        let balance = self.state.balance_mut(
+-            &user_id.to_string(),
+-            &asset,
+-            Money::new(0, amount.scale),
+-        );
++        let balance =
++            self.state
++                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
+         balance.available = balance.available - amount;
+         balance.locked = balance.locked + amount;
+         self.state.processed_requests.insert(request_id);
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/ledger_with_events.rs:421:
+             return Ok(());
+         }
+ 
+-        let balance = self.state.balance_mut(
+-            &user_id.to_string(),
+-            &asset,
+-            Money::new(0, amount.scale),
+-        );
++        let balance =
++            self.state
++                .balance_mut(&user_id.to_string(), &asset, Money::new(0, amount.scale));
+         balance.locked = balance.locked - amount;
+         balance.available = balance.available + amount;
+         self.state.processed_requests.insert(request_id);
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/replay.rs:6:
+ ///
+ /// This function deterministically rebuilds the entire ledger state
+ /// by replaying all events in sequence order.
+-pub async fn replay_events<E: EventStore>(
+-    event_store: &E,
+-) -> EventStoreResult<Ledger> {
++pub async fn replay_events<E: EventStore>(event_store: &E) -> EventStoreResult<Ledger> {
+     let mut ledger = Ledger::new();
+ 
+     // Load all events in sequence order
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/replay.rs:62:
+             }
+ 
+             // Update balance
+-            let balance = ledger.balance_mut(
+-                &user_id.to_string(),
+-                asset,
+-                Money::new(0, amount.scale),
+-            );
++            let balance =
++                ledger.balance_mut(&user_id.to_string(), asset, Money::new(0, amount.scale));
+             balance.available = balance.available + *amount;
+ 
+             // Mark as processed
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/replay.rs:84:
+                 return Ok(());
+             }
+ 
+-            let balance = ledger.balance_mut(
+-                &user_id.to_string(),
+-                asset,
+-                Money::new(0, amount.scale),
+-            );
++            let balance =
++                ledger.balance_mut(&user_id.to_string(), asset, Money::new(0, amount.scale));
+ 
+             // Validate sufficient balance
+             if balance.available < *amount {
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/replay.rs:114:
+                 return Ok(());
+             }
+ 
+-            let balance = ledger.balance_mut(
+-                &user_id.to_string(),
+-                asset,
+-                Money::new(0, amount.scale),
+-            );
++            let balance =
++                ledger.balance_mut(&user_id.to_string(), asset, Money::new(0, amount.scale));
+ 
+             if balance.available < *amount {
+                 return Err(EventStoreError::InvalidEvent(format!(
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger/src/replay.rs:143:
+                 return Ok(());
+             }
+ 
+-            let balance = ledger.balance_mut(
+-                &user_id.to_string(),
+-                asset,
+-                Money::new(0, amount.scale),
+-            );
++            let balance =
++                ledger.balance_mut(&user_id.to_string(), asset, Money::new(0, amount.scale));
+ 
+             if balance.locked < *amount {
+                 return Err(EventStoreError::InvalidEvent(format!(
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/gateway-service/src/main.rs:567:
+         market_id: q.market_id.unwrap_or_default(),
+     };
+     let mut matching_client = (*state.matching).clone();
+-    let resp = matching_client.get_order_book(req).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
++    let resp = matching_client
++        .get_order_book(req)
++        .await
++        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+     let inner = resp.into_inner();
+     let bids: Vec<OrderBookLevelResponse> = inner
+         .bids
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/gateway-service/src/main.rs:631:
+ async fn ledger_deposit(
+     axum::extract::State(state): axum::extract::State<AppState>,
+     Json(req): Json<DepositHttpRequest>,
+-) -> Result<
+-    Json<DepositHttpResponse>,
+-    (StatusCode, Json<ErrorBody>),
+-> {
++) -> Result<Json<DepositHttpResponse>, (StatusCode, Json<ErrorBody>)> {
+     let request_id = format!("deposit:{}:{}:{}", req.user_id, req.asset, Uuid::new_v4());
+     let grpc_req = proto::generated::DepositRequest {
+         request_id,
+Diff in /Users/7thlegion/Desktop/Orca/apps/scorpius/crates/gateway-service/src/main.rs:686:
+ 
+ async fn get_ledger(
+     axum::extract::State(state): axum::extract::State<AppState>,
+-) -> Result<
+-    Json<LedgerHttpResponse>,
+-    (StatusCode, Json<ErrorBody>),
+-> {
++) -> Result<Json<LedgerHttpResponse>, (StatusCode, Json<ErrorBody>)> {
+     let req = GetBalancesRequest {};
+     let mut ledger_client = (*state.ledger).clone();
+     let resp = ledger_client.get_balances(req).await.map_err(|e| {

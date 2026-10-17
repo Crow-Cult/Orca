@@ -1,0 +1,201 @@
+🧪 Running Scorpius Integration Tests
+
+Checking database connection...
+✅ Database connection OK
+
+📊 Running Ledger Integration Tests...
+warning: unused variable: `metadata`
+   --> crates/ledger/src/replay.rs:165:13
+    |
+165 |             metadata,
+    |             ^^^^^^^^-
+    |             |
+    |             help: try removing the field
+    |
+    = note: `#[warn(unused_variables)]` on by default
+
+warning: `ledger` (lib) generated 1 warning (run `cargo fix --lib -p ledger` to apply 1 suggestion)
+warning: function `get_all_sequences` is never used
+  --> crates/ledger/tests/integration_test.rs:54:10
+   |
+54 | async fn get_all_sequences(
+   |          ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` on by default
+
+warning: `ledger` (test "integration_test") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s
+warning: the following packages contain code that will be rejected by a future version of Rust: sqlx-postgres v0.7.4
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running tests/integration_test.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/c9be557b80006707dd829913cde7f6bd/cargo-target/debug/deps/integration_test-b6c1421968cf7c5f)
+
+running 6 tests
+test test_idempotency ... ok
+test test_balance_read_model_projection ... ok
+test test_event_persistence_and_replay ... ok
+test test_ledger_reserve_release_flow ... ok
+test test_ledger_settle_trade_flow ... ok
+test test_end_to_end_order_flow ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+
+✅ Ledger tests passed
+
+⚡ Running Matching Engine Tests...
+   Compiling sqlx-core v0.7.4
+   Compiling prost-build v0.12.6
+   Compiling axum v0.6.20
+   Compiling tracing-subscriber v0.3.22
+   Compiling tonic-build v0.11.0
+   Compiling proto v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/proto)
+   Compiling sqlx-postgres v0.7.4
+   Compiling tonic v0.11.0
+   Compiling sqlx-macros-core v0.7.4
+   Compiling sqlx-macros v0.7.4
+   Compiling sqlx v0.7.4
+   Compiling matching v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/matching)
+warning: unused import: `crate::price_level::PriceLevel`
+ --> crates/matching/src/orderbook.rs:1:5
+  |
+1 | use crate::price_level::PriceLevel;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` on by default
+
+warning: `matching` (lib) generated 1 warning (run `cargo fix --lib -p matching` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.37s
+warning: the following packages contain code that will be rejected by a future version of Rust: sqlx-postgres v0.7.4
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running tests/integration_test.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/c9be557b80006707dd829913cde7f6bd/cargo-target/debug/deps/integration_test-b85bd7cdcbda5eb6)
+
+running 6 tests
+test test_matching_engine_multiple_trades_same_order ... ok
+test test_matching_engine_price_priority ... ok
+test test_matching_engine_partial_fill ... ok
+test test_matching_engine_basic_order_placement ... ok
+test test_matching_engine_cancel_order ... ok
+test test_matching_engine_buy_sell_match ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+✅ Matching engine tests passed
+
+🔬 Running Unit Tests...
+   Compiling proto v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/proto)
+   Compiling ledger v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger)
+   Compiling matching v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/matching)
+   Compiling gateway v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/gateway)
+warning: unused import: `crate::price_level::PriceLevel`
+ --> crates/matching/src/orderbook.rs:1:5
+  |
+1 | use crate::price_level::PriceLevel;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` on by default
+
+warning: unused import: `super::*`
+   --> crates/ledger/src/replay.rs:242:9
+    |
+242 |     use super::*;
+    |         ^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` on by default
+
+warning: unused imports: `UserId` and `ledger_event::EventMetadata`
+   --> crates/ledger/src/replay.rs:243:25
+    |
+243 |     use scorpius_core::{ledger_event::EventMetadata, UserId};
+    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^
+
+warning: unused import: `std::collections::HashMap`
+   --> crates/ledger/src/replay.rs:244:9
+    |
+244 |     use std::collections::HashMap;
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `metadata`
+   --> crates/ledger/src/replay.rs:165:13
+    |
+165 |             metadata,
+    |             ^^^^^^^^-
+    |             |
+    |             help: try removing the field
+    |
+    = note: `#[warn(unused_variables)]` on by default
+
+warning: `ledger` (lib test) generated 4 warnings (run `cargo fix --lib -p ledger --tests` to apply 4 suggestions)
+warning: `matching` (lib test) generated 1 warning (run `cargo fix --lib -p matching --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.77s
+warning: the following packages contain code that will be rejected by a future version of Rust: sqlx-postgres v0.7.4
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/lib.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/c9be557b80006707dd829913cde7f6bd/cargo-target/debug/deps/gateway-f6c3bcf33d9f13ee)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/c9be557b80006707dd829913cde7f6bd/cargo-target/debug/deps/ledger-f3b45bd9f8499f4a)
+
+running 20 tests
+test test::tests::release_insufficient_locked_funds ... ok
+test test::tests::release_exact_amount ... ok
+test test::tests::release_idempotency ... ok
+test test::tests::multiple_releases ... ok
+test test::tests::complex_flow_with_multiple_operations ... ok
+test test::tests::multiple_reserves ... ok
+test test::tests::reserve_and_release_flow ... ok
+test test::tests::balance_initialization ... ok
+test test::tests::multiple_users_and_assets ... ok
+test test::tests::reserve_exact_amount ... ok
+test test::tests::reserve_idempotency ... ok
+test test::tests::reserve_insufficient_funds ... ok
+test test::tests::settle_trade_buyer_insufficient_locked ... ok
+test test::tests::settle_trade_flow ... ok
+test test::tests::settle_trade_idempotency ... ok
+test test::tests::settle_trade_seller_insufficient_locked ... ok
+test test::tests::test_balance_read_model_rebuild_from_scratch ... ignored
+test test::tests::settle_trade_with_existing_balances ... ok
+test test::tests::test_projector_rebuild ... ignored
+test test::tests::test_projector_sync ... ignored
+
+test result: ok. 17 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/c9be557b80006707dd829913cde7f6bd/cargo-target/debug/deps/matching-e93b1bdc235697bf)
+
+running 18 tests
+test matching_event_projector::tests::test_projector_rebuild ... ignored
+test matching_event_projector::tests::test_projector_sync ... ignored
+test tests::tests::buy_matches_when_willing_to_pay_more ... ok
+test tests::tests::buy_matches_at_exact_price_boundary ... ok
+test tests::tests::order_added_to_orderbook_when_not_fully_matched ... ok
+test tests::tests::multiple_partial_fills_from_different_orders ... ok
+test tests::tests::cancel_nonexistent_order_returns_false ... ok
+test tests::tests::multiple_orders_at_same_price_level ... ok
+test tests::tests::buy_matches_sell_at_same_price ... ok
+test tests::tests::cancel_order_removes_from_orderbook ... ok
+test tests::tests::buy_does_not_match_when_price_too_low ... ok
+test tests::tests::partial_fill_is_handled ... ok
+test tests::tests::sell_does_not_match_when_price_too_high ... ok
+test tests::tests::sell_matches_at_exact_price_boundary ... ok
+test tests::tests::sell_matches_buy_at_same_price ... ok
+test tests::tests::sell_matches_when_willing_to_take_less ... ok
+test tests::tests::sell_partial_fill_when_sell_quantity_greater ... ok
+test tests::tests::trade_ids_increment_correctly ... ok
+
+test result: ok. 16 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/c9be557b80006707dd829913cde7f6bd/cargo-target/debug/deps/proto-5ce6e36a6447aea9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/c9be557b80006707dd829913cde7f6bd/cargo-target/debug/deps/scorpius_core-1588160bf5760b93)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+✅ Unit tests passed
+
+🎉 All tests passed!

@@ -1,0 +1,7 @@
+# final-tree re-check 2026-10-16T21:40:32Z
+build exit=0
+clippy exit=0
+clippy warning diagnostics: 30
+fmt exit=1 hunks=26
+fmt hunks in M0-edited files:
+none

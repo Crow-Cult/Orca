@@ -1,0 +1,24 @@
+# health probe with explicit health.proto (tonic-health 0.11.0), default listen addresses, 2026-10-16T21:27:13Z
+$ grpcurl -plaintext -import-path <tonic-health>/proto -proto health.proto 127.0.0.1:50051 grpc.health.v1.Health/Check
+{
+  "status": "SERVING"
+}
+exit=0
+$ grpcurl -plaintext -import-path <tonic-health>/proto -proto health.proto 127.0.0.1:50052 grpc.health.v1.Health/Check
+{
+  "status": "SERVING"
+}
+exit=0
+$ grpcurl ... -d {"service":"exchange.matching.MatchingService"} 127.0.0.1:50051 grpc.health.v1.Health/Check
+ERROR:
+  Code: NotFound
+  Message: service not registered
+exit=69
+
+# startup log lines
+2026-10-16T21:26:41.826781Z  INFO api: Balance API listening on 127.0.0.1:18081
+2026-10-16T21:26:41.794828Z  INFO gateway_service: HTTP Gateway listening on 127.0.0.1:18080
+2026-10-16T21:27:11.744613Z  INFO ledger_service: Ledger gRPC service listening on 0.0.0.0:50052
+2026-10-16T21:26:39.697849Z  INFO ledger_service: Ledger gRPC service listening on 127.0.0.1:50062
+2026-10-16T21:27:11.744602Z  INFO matching_service: Matching gRPC service listening on 0.0.0.0:50051
+2026-10-16T21:26:40.361086Z  INFO matching_service: Matching gRPC service listening on 127.0.0.1:50061

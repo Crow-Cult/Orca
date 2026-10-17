@@ -1,0 +1,6 @@
+1. KPI coverage: 15 scorecard KPIs, 48 scenarios
+2. Matrix task IDs: 37 distinct IDs checked against backlog headings
+3. Scenario references: 20 distinct AC IDs; 18 failure points; 19 security boundary rows
+4. Transitions: 12 rows checked for 5 required columns
+5. Ownership: 7 phase rows checked
+problems: 0

@@ -1,0 +1,27 @@
+OK   notional_unit 1
+OK   3 min_price ticks 100
+OK   3 max_price ticks 1000000000
+OK   3 max_quantity lots 10000000
+OK   3 min_notional atomic 10000000
+OK   7.1 price_ticks 6500000
+OK   7.1 qty_lots 150
+OK   7.1 N 975000000
+OK   7.1 reserve 975682501
+OK   7.1 available after 9024317499
+OK   7.2 fill1 notional 649900000
+OK   7.2 fill1 fee 454930
+OK   7.2 left after fill1 (= 7.6 cancel release) 325327571
+OK   7.2 fill2 notional 325000000
+OK   7.2 fill2 fee 130000
+OK   7.2 released at final 197571
+OK   7.2 total debit 975484930
+OK   7.2 total fees 584930
+OK   7.2 buyer SOL atomic 15000000
+OK   7.2 maker1 proceeds 649640040
+OK   7.2 maker1 SOL atomic 10000000
+OK   7.3 notional 6500001
+OK   7.3 fee 4551
+OK   7.4 min notional 0.0001 SOL True
+OK   6 max notional 10000000000000000
+OK   6 max notional < 2^63 True
+all ok

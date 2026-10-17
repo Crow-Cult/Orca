@@ -1,0 +1,36 @@
+$ ./scripts/test_db.sh reset
+ Container scorpius-postgres-test  Stopping
+ Container scorpius-postgres-test  Stopped
+ Container scorpius-postgres-test  Removing
+ Container scorpius-postgres-test  Removed
+ Network scorpius-test_default  Removing
+ Volume scorpius_test_pgdata  Removing
+ Volume scorpius_test_pgdata  Removed
+ Network scorpius-test_default  Removed
+ Network scorpius-test_default  Creating
+ Network scorpius-test_default  Created
+ Volume scorpius_test_pgdata  Creating
+ Volume scorpius_test_pgdata  Created
+ Container scorpius-postgres-test  Creating
+ Container scorpius-postgres-test  Created
+ Container scorpius-postgres-test  Starting
+ Container scorpius-postgres-test  Started
+ Container scorpius-postgres-test  Waiting
+ Container scorpius-postgres-test  Healthy
+Reset complete: DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test
+exit=0
+
+$ psql (tables after reset)
+7
+
+# guard check: test_all.sh with a non-test database name
+🧪 Running Scorpius Integration Tests
+
+❌ Refusing to run: database 'postgres' does not end in '_test'
+exit=1
+
+# guard check: ledger integration test with a non-test database name
+thread 'test_idempotency' panicked at crates/ledger/tests/integration_test.rs:79:5:
+Refusing to run ledger integration tests against database 'postgres': name must end in '_test'
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+exit=

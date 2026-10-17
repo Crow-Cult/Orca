@@ -11,7 +11,9 @@ use proto::generated::matching_service_server::MatchingServiceServer;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
 
-    let addr: SocketAddr = "0.0.0.0:50051".parse()?;
+    let addr: SocketAddr = std::env::var("MATCHING_LISTEN_ADDR")
+        .unwrap_or_else(|_| "0.0.0.0:50051".to_string())
+        .parse()?;
 
     let engine = MatchingEngine::new();
     let service = MatchingGrpcService::new(engine);

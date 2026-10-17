@@ -1,0 +1,52 @@
+## date
+2026-10-16T21:23:28Z
+## revision
+50cf15676643fee8d4efb856ef801064e9391450
+## tools
+cargo 1.89.0 (c24e10642 2025-06-23)
+rustc 1.89.0 (29483883e 2025-08-04)
+stable-aarch64-apple-darwin (overridden by '/Users/7thlegion/Desktop/Orca/apps/scorpius/rust-toolchain.toml')
+Docker version 28.5.2, build ecc6942
+Docker Compose version v2.40.3-desktop.1
+psql (PostgreSQL) 14.15 (Homebrew)
+libprotoc 33.4
+grpcurl 1.9.3
+Darwin 27.0.0 arm64
+## docker containers (all)
+supabase_studio_orca-revenant	public.ecr.aws/supabase/studio:20241202-71e5240	Up 3 days (healthy)	0.0.0.0:54323->3000/tcp, [::]:54323->3000/tcp
+supabase_pg_meta_orca-revenant	public.ecr.aws/supabase/postgres-meta:v0.84.2	Up 3 days (healthy)	8080/tcp
+supabase_edge_runtime_orca-revenant	public.ecr.aws/supabase/edge-runtime:v1.65.3	Up 3 days	8081/tcp
+supabase_imgproxy_orca-revenant	public.ecr.aws/supabase/imgproxy:v3.8.0	Up 3 days (healthy)	8080/tcp
+supabase_storage_orca-revenant	public.ecr.aws/supabase/storage-api:v1.11.13	Up 3 days (healthy)	5000/tcp
+supabase_rest_orca-revenant	public.ecr.aws/supabase/postgrest:v12.2.0	Up 3 days	3000/tcp
+supabase_realtime_orca-revenant	public.ecr.aws/supabase/realtime:v2.33.58	Up 3 days (healthy)	4000/tcp
+supabase_inbucket_orca-revenant	public.ecr.aws/supabase/inbucket:3.0.3	Up 3 days (healthy)	0.0.0.0:54324->9000/tcp, [::]:54324->9000/tcp
+supabase_auth_orca-revenant	public.ecr.aws/supabase/gotrue:v2.164.0	Up 3 days (healthy)	9999/tcp
+supabase_kong_orca-revenant	public.ecr.aws/supabase/kong:2.8.1	Up 3 days (healthy)	0.0.0.0:54321->8000/tcp, [::]:54321->8000/tcp
+supabase_vector_orca-revenant	public.ecr.aws/supabase/vector:0.28.1-alpine	Up 3 days (healthy)	
+supabase_analytics_orca-revenant	public.ecr.aws/supabase/logflare:1.4.0	Up 3 days (healthy)	0.0.0.0:54327->4000/tcp, [::]:54327->4000/tcp
+supabase_db_orca-revenant	public.ecr.aws/supabase/postgres:15.6.1.139	Up 3 days (healthy)	0.0.0.0:54322->5432/tcp, [::]:54322->5432/tcp
+orca-redis	redis:7-alpine	Up 3 days	0.0.0.0:6379->6379/tcp, [::]:6379->6379/tcp
+backend-postgres-1	postgres:16-alpine	Exited (0) 8 weeks ago	
+scorpius-postgres	postgres:15	Exited (255) 7 months ago	0.0.0.0:5432->5432/tcp
+## docker volumes
+0c7a691807e8651a01a628f4c4d78e9c0865f351e962a0674d38c12488370581
+9a0aa2ba503029ca0de7b115c34f18a02c0aef856eb3f4f2e4ea8ebe6585daef
+587b8b8b9efd1366689fe439dc27da1550ee836e1c8064951f48f46f4cc1acde
+71506e0798e8c40f9fd4c604352bc2f211ec5fcdeb80ad15d0114b6a1f3dd439
+2972003579b3f52efd5f3c717c02c6fa3b6111b4bdb6d6e85940f64d43158631
+backend_postgres-data
+fad8e51ae83e0fbd3b86e513f18da9868b12ab5d63b1f56da85298254bed31ea
+fulluf_fulluf_pg_data
+fulluf_postgres_data
+fulluf_server-data
+fulluf_server-uploads
+novion-play-dev_dev_node_modules
+novion_trading_game_postgres-data
+solid-snake_db_data
+supabase_config_orca-revenant
+supabase_db_orca-revenant
+supabase_inbucket_orca-revenant
+supabase_storage_orca-revenant
+## listeners on 5432/55432
+55432: free

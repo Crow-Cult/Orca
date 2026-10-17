@@ -10,9 +10,8 @@ The ledger and OME write **events** to PostgreSQL. You can inspect them directly
 
 ### Prerequisites
 
-- PostgreSQL running (e.g. Docker: `scorpius-postgres`)
-- Schema applied: `infra/db/migrations/schema.sql`
-- Optional: leave test data in DB by running tests with `SKIP_LEDGER_TEST_CLEANUP=1` (see [tests/README.md](../tests/README.md))
+- Test PostgreSQL running with schema applied: `./scripts/test_db.sh up` (container `scorpius-postgres-test`, `127.0.0.1:55432`)
+- Note: `SKIP_LEDGER_TEST_CLEANUP=1` is **not implemented**; the ledger integration tests always clean up the `ledger` stream
 
 ### Quick summary script
 
@@ -22,7 +21,7 @@ From repo root:
 ./scripts/query_ledger_db.sh [scorpius_test|postgres]
 ```
 
-Default DB is `scorpius_test`. Uses container `scorpius-postgres` (override with `SCORPIUS_POSTGRES_CONTAINER`).
+Default DB is `scorpius_test`. Uses container `scorpius-postgres-test` (override with `SCORPIUS_POSTGRES_CONTAINER`).
 
 The script prints: stream sequences, event counts, ledger events, **balance snapshots**, **order snapshots (order status)**, idempotency keys, and pending transactions.
 
@@ -31,7 +30,7 @@ The script prints: stream sequences, event counts, ledger events, **balance snap
 Connect:
 
 ```bash
-docker exec -it scorpius-postgres psql -U postgres -d scorpius_test
+docker exec -it scorpius-postgres-test psql -U postgres -d scorpius_test
 ```
 
 Useful queries:
@@ -76,14 +75,14 @@ More examples (replay, idempotency, gaps, monitoring): **`infra/db/migrations/qu
 ### Getting data into the DB
 
 - **Option A – Integration tests (event-sourced ledger + DB)**
-  Run ledger integration tests; they use the real event store and balance read model. To keep data after the run:
+  Run ledger integration tests; they use the real event store and balance read model:
 
   ```bash
-  SKIP_LEDGER_TEST_CLEANUP=1 DATABASE_URL=postgresql://postgres:postgres@localhost/scorpius_test \
+  DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test \
     cargo test --package ledger --test integration_test
   ```
 
-  Then run `./scripts/query_ledger_db.sh scorpius_test`.
+  Then run `./scripts/query_ledger_db.sh scorpius_test`. Each test cleans up its ledger events, so expect little data after the run (`SKIP_LEDGER_TEST_CLEANUP` is not implemented).
 
 - **Option B – Services**
   The **ledger-service** and **matching-service** binaries currently use **in-memory** state (no Postgres). The **Balance API** (`crates/api`) reads from the DB (`balance_snapshots`). So for manual testing that shows up in the DB, use Option A (tests) or a future service that uses the event-sourced ledger + Postgres.
@@ -318,7 +317,7 @@ Get one asset:
 curl -s http://localhost:8081/balances/1001/USDT
 ```
 
-Balances come from the **balance read model** (`balance_snapshots`), which is updated by projecting **ledger events**. So to see non-empty balances from the API, you need ledger events in the DB (e.g. from integration tests with `SKIP_LEDGER_TEST_CLEANUP=1`).
+Balances come from the **balance read model** (`balance_snapshots`), which is updated by projecting **ledger events**. So to see non-empty balances from the API, you need projected ledger events in the DB. Gateway deposits do not reach it: the serving ledger is in-memory.
 
 ---
 
@@ -326,14 +325,13 @@ Balances come from the **balance read model** (`balance_snapshots`), which is up
 
 1. **Postgres + schema**
 
-   - Start Postgres (e.g. `scorpius-postgres`).
-   - Apply `infra/db/migrations/schema.sql`.
+   - `./scripts/test_db.sh up` (applies `infra/db/migrations/schema.sql` on first start).
 
 2. **Generate ledger + OME data in DB**
 
-   - Run ledger integration tests with cleanup skipped:
+   - Run ledger integration tests (they clean up after each test):
      ```bash
-     SKIP_LEDGER_TEST_CLEANUP=1 DATABASE_URL=postgresql://postgres:postgres@localhost/scorpius_test \
+     DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test \
        cargo test --package ledger --test integration_test
      ```
 
@@ -344,7 +342,7 @@ Balances come from the **balance read model** (`balance_snapshots`), which is up
 
 4. **Inspect via Balance API** (optional)
 
-   - Start API: `DATABASE_URL=postgresql://postgres:postgres@localhost/scorpius_test cargo run --package api`
+   - Start API: `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test cargo run --package api`
    - `curl http://localhost:8081/balances/1001` (and 1002, 1003 if tests created them).
 
 5. **Test OME + Ledger gRPC** (in-memory, no DB)
@@ -364,7 +362,7 @@ Balances come from the **balance read model** (`balance_snapshots`), which is up
 | Goal                                 | Tool / approach                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------- |
 | Query ledger events + DB             | `./scripts/query_ledger_db.sh`, `psql`, `queries.sql`                     |
-| Populate DB with events              | Ledger integration tests + `SKIP_LEDGER_TEST_CLEANUP=1`                   |
+| Populate DB with events              | Ledger integration tests (cleanup always runs)                            |
 | Call OME (PlaceOrder, etc.)          | grpcurl to `localhost:50051` or `manual_test_grpc.sh`                     |
 | Call Ledger (Reserve/Release/Settle) | grpcurl to `localhost:50052` or `manual_test_grpc.sh`                     |
 | Place order via HTTP                 | Gateway `POST /orders` (run matching + ledger first)                      |

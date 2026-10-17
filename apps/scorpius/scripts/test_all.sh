@@ -11,10 +11,18 @@ NC='\033[0m' # No Color
 
 echo -e "${YELLOW}🧪 Running Scorpius Integration Tests${NC}\n"
 
-# Check if DATABASE_URL is set
+# Check if DATABASE_URL is set (default: scripts/test_db.sh container)
 if [ -z "$DATABASE_URL" ]; then
-    export DATABASE_URL="postgresql://postgres:postgres@localhost/scorpius_test"
+    export DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test"
     echo -e "${YELLOW}Using default DATABASE_URL: $DATABASE_URL${NC}\n"
+fi
+
+# Ledger integration tests delete ledger events; never point them at a non-test database
+DB_NAME="${DATABASE_URL%%\?*}"
+DB_NAME="${DB_NAME##*/}"
+if [[ "$DB_NAME" != *_test ]]; then
+    echo -e "${RED}❌ Refusing to run: database '$DB_NAME' does not end in '_test'${NC}"
+    exit 1
 fi
 
 # Check database connection

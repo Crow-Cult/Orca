@@ -1,0 +1,656 @@
+    Checking serde_core v1.0.228
+   Compiling serde v1.0.228
+   Compiling serde_json v1.0.149
+    Checking matchit v0.8.4
+    Checking app v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/app)
+    Checking axum-core v0.5.6
+    Checking market-data v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/market-data)
+   Compiling either v1.15.0
+   Compiling itertools v0.12.1
+   Compiling sqlx-core v0.7.4
+    Checking uuid v1.19.0
+    Checking serde_path_to_error v0.1.20
+   Compiling prost-derive v0.12.6
+    Checking axum v0.6.20
+    Checking scorpius_core v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/core)
+    Checking serde_urlencoded v0.7.1
+    Checking axum v0.7.9
+    Checking axum v0.8.8
+   Compiling prost v0.12.6
+   Compiling sqlx-postgres v0.7.4
+    Checking prost-types v0.12.6
+   Compiling prost-build v0.12.6
+    Checking tonic v0.11.0
+   Compiling tonic-build v0.11.0
+   Compiling proto v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/proto)
+   Compiling sqlx-macros-core v0.7.4
+    Checking tonic-health v0.11.0
+    Checking tonic-reflection v0.11.0
+   Compiling sqlx-macros v0.7.4
+    Checking sqlx v0.7.4
+    Checking gateway v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/gateway)
+    Checking gateway-service v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/gateway-service)
+    Checking matching v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/matching)
+    Checking ledger v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger)
+warning: unused import: `crate::price_level::PriceLevel`
+ --> crates/matching/src/orderbook.rs:1:5
+  |
+1 | use crate::price_level::PriceLevel;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` on by default
+
+warning: unused import: `super::*`
+   --> crates/ledger/src/replay.rs:242:9
+    |
+242 |     use super::*;
+    |         ^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` on by default
+
+warning: unused imports: `UserId` and `ledger_event::EventMetadata`
+   --> crates/ledger/src/replay.rs:243:25
+    |
+243 |     use scorpius_core::{ledger_event::EventMetadata, UserId};
+    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^
+
+warning: unused import: `std::collections::HashMap`
+   --> crates/ledger/src/replay.rs:244:9
+    |
+244 |     use std::collections::HashMap;
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: you should consider adding a `Default` implementation for `MatchingEngine`
+  --> crates/matching/src/engine.rs:24:5
+   |
+24 | /     pub fn new() -> Self {
+25 | |         Self {
+26 | |             orderbook: OrderBook::new(),
+27 | |             orders: HashMap::new(),
+...  |
+30 | |     }
+   | |_____^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#new_without_default
+   = note: `#[warn(clippy::new_without_default)]` on by default
+help: try adding this
+   |
+23 + impl Default for MatchingEngine {
+24 +     fn default() -> Self {
+25 +         Self::new()
+26 +     }
+27 + }
+   |
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> crates/matching/src/engine.rs:177:42
+    |
+177 |     pub fn get_orderbook_depth(&self) -> (Vec<(Money, Money)>, Vec<(Money, Money)>) {
+    |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#type_complexity
+    = note: `#[warn(clippy::type_complexity)]` on by default
+
+warning: unused variable: `metadata`
+   --> crates/ledger/src/replay.rs:165:13
+    |
+165 |             metadata,
+    |             ^^^^^^^^-
+    |             |
+    |             help: try removing the field
+    |
+    = note: `#[warn(unused_variables)]` on by default
+
+warning: the borrowed expression implements the required traits
+   --> crates/ledger/src/balance_read_model.rs:323:15
+    |
+323 |         .bind(&event_uuid)
+    |               ^^^^^^^^^^^ help: change this to: `event_uuid`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#needless_borrows_for_generic_args
+    = note: `#[warn(clippy::needless_borrows_for_generic_args)]` on by default
+
+warning: using `clone` on type `Money` which implements the `Copy` trait
+  --> crates/ledger/src/core.rs:14:24
+   |
+14 |             available: zero.clone(),
+   |                        ^^^^^^^^^^^^ help: try removing the `clone` call: `zero`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#clone_on_copy
+   = note: `#[warn(clippy::clone_on_copy)]` on by default
+
+warning: you should consider adding a `Default` implementation for `Ledger`
+  --> crates/ledger/src/core.rs:30:5
+   |
+30 | /     pub fn new() -> Self {
+31 | |         Self {
+32 | |             balances: HashMap::new(),
+33 | |             processed_requests: HashSet::new(),
+34 | |         }
+35 | |     }
+   | |_____^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#new_without_default
+   = note: `#[warn(clippy::new_without_default)]` on by default
+help: try adding this
+   |
+29 + impl Default for Ledger {
+30 +     fn default() -> Self {
+31 +         Self::new()
+32 +     }
+33 + }
+   |
+
+warning: this function has too many arguments (8/7)
+   --> crates/ledger/src/core.rs:116:5
+    |
+116 | /     pub fn settle_trade(
+117 | |         &mut self,
+118 | |         trade_id: &str,
+119 | |         buyer: &str,
+...   |
+124 | |         quote_amount: Money,
+125 | |     ) -> Result<(), &'static str> {
+    | |_________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#too_many_arguments
+    = note: `#[warn(clippy::too_many_arguments)]` on by default
+
+warning: this function has too many arguments (14/7)
+   --> crates/matching/src/order_read_model.rs:223:5
+    |
+223 | /     async fn upsert_order(
+224 | |         &self,
+225 | |         order_id: OrderId,
+226 | |         market_id: MarketId,
+...   |
+237 | |         sequence: u64,
+238 | |     ) -> OrderReadModelResult<()> {
+    | |_________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#too_many_arguments
+    = note: `#[warn(clippy::too_many_arguments)]` on by default
+
+warning: the borrowed expression implements the required traits
+   --> crates/matching/src/order_read_model.rs:348:15
+    |
+348 |         .bind(&event_uuid)
+    |               ^^^^^^^^^^^ help: change this to: `event_uuid`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#needless_borrows_for_generic_args
+    = note: `#[warn(clippy::needless_borrows_for_generic_args)]` on by default
+
+warning: this function has too many arguments (8/7)
+   --> crates/matching/src/order_read_model.rs:358:5
+    |
+358 | /     async fn update_order_fill(
+359 | |         &self,
+360 | |         order_id: OrderId,
+361 | |         filled_quantity: Money,
+...   |
+366 | |         sequence: u64,
+367 | |     ) -> OrderReadModelResult<()> {
+    | |_________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#too_many_arguments
+
+warning: the borrowed expression implements the required traits
+   --> crates/matching/src/order_read_model.rs:428:15
+    |
+428 |         .bind(&event_uuid)
+    |               ^^^^^^^^^^^ help: change this to: `event_uuid`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#needless_borrows_for_generic_args
+
+warning: this function has too many arguments (13/7)
+   --> crates/ledger/src/ledger_with_events.rs:256:5
+    |
+256 | /     pub async fn settle_trade(
+257 | |         &mut self,
+258 | |         trade_id: String,
+259 | |         buyer_id: UserId,
+...   |
+269 | |         correlation_id: Option<String>,
+270 | |     ) -> EventStoreResult<()> {
+    | |_____________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#too_many_arguments
+
+warning: this function has too many arguments (8/7)
+   --> crates/ledger/src/ledger_with_events.rs:435:5
+    |
+435 | /     fn apply_settle_trade(
+436 | |         &mut self,
+437 | |         trade_id: String,
+438 | |         buyer_id: UserId,
+...   |
+443 | |         quote_amount: Money,
+444 | |     ) -> Result<(), EventStoreError> {
+    | |____________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#too_many_arguments
+
+warning: you should consider adding a `Default` implementation for `OrderBook`
+  --> crates/matching/src/orderbook.rs:12:5
+   |
+12 | /     pub fn new() -> Self {
+13 | |         Self {
+14 | |             bids: BTreeMap::new(),
+15 | |             asks: BTreeMap::new(),
+16 | |         }
+17 | |     }
+   | |_____^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#new_without_default
+help: try adding this
+   |
+11 + impl Default for OrderBook {
+12 +     fn default() -> Self {
+13 +         Self::new()
+14 +     }
+15 + }
+   |
+
+warning: this function has too many arguments (13/7)
+   --> crates/matching/src/trade_read_model.rs:99:5
+    |
+99  | /     async fn insert_trade(
+100 | |         &self,
+101 | |         trade_id: TradeId,
+102 | |         market_id: MarketId,
+...   |
+112 | |         event_sequence: u64,
+113 | |     ) -> TradeReadModelResult<()> {
+    | |_________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#too_many_arguments
+
+warning: the borrowed expression implements the required traits
+   --> crates/matching/src/trade_read_model.rs:146:15
+    |
+146 |         .bind(&event_uuid)
+    |               ^^^^^^^^^^^ help: change this to: `event_uuid`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#needless_borrows_for_generic_args
+
+warning: module has the same name as its containing module
+   --> crates/matching/src/tests.rs:2:1
+    |
+2   | / mod tests {
+3   | |     use super::super::*;
+4   | |     use scorpius_core::*;
+...   |
+613 | | }
+    | |_^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#module_inception
+    = note: `#[warn(clippy::module_inception)]` on by default
+
+warning: used `assert_eq!` with a literal bool
+   --> crates/matching/src/tests.rs:469:9
+    |
+469 |         assert_eq!(cancelled, true);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#bool_assert_comparison
+    = note: `#[warn(clippy::bool_assert_comparison)]` on by default
+help: replace it with `assert!(..)`
+    |
+469 -         assert_eq!(cancelled, true);
+469 +         assert!(cancelled);
+    |
+
+warning: used `assert_eq!` with a literal bool
+   --> crates/matching/src/tests.rs:492:9
+    |
+492 |         assert_eq!(cancelled, false);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#bool_assert_comparison
+help: replace it with `assert!(..)`
+    |
+492 -         assert_eq!(cancelled, false);
+492 +         assert!(!cancelled);
+    |
+
+warning: `matching` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p matching` to apply 6 suggestions)
+    Checking matching-service v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/matching-service)
+warning: `ledger` (lib) generated 7 warnings (run `cargo clippy --fix --lib -p ledger` to apply 4 suggestions)
+    Checking api v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/api)
+    Checking ledger-service v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger-service)
+warning: `matching` (lib test) generated 13 warnings (10 duplicates) (run `cargo clippy --fix --lib -p matching --tests` to apply 2 suggestions)
+warning: `ledger` (lib test) generated 10 warnings (7 duplicates) (run `cargo clippy --fix --lib -p ledger --tests` to apply 3 suggestions)
+warning: function `get_all_sequences` is never used
+  --> crates/ledger/tests/integration_test.rs:54:10
+   |
+54 | async fn get_all_sequences(
+   |          ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` on by default
+
+warning: this `MutexGuard` is held across an await point
+   --> crates/ledger/tests/integration_test.rs:232:9
+    |
+232 |     let _guard = TEST_MUTEX.lock().unwrap_or_else(|poisoned| {
+    |         ^^^^^^
+    |
+    = help: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+note: these are all the await points this lock is held through
+   --> crates/ledger/tests/integration_test.rs:249:32
+    |
+249 |     let pool = setup_test_db().await;
+    |                                ^^^^^
+250 |     cleanup_test_data(&pool).await;
+    |                              ^^^^^
+...
+261 |         .await
+    |          ^^^^^
+...
+270 |     let initial_event_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+    |                                                                ^^^^^
+...
+295 |         .await
+    |          ^^^^^
+...
+309 |     let after_deposit_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+    |                                                                ^^^^^
+310 |     let last_sequence = get_last_sequence(&pool, "ledger").await.unwrap_or(None);
+    |                                                            ^^^^^
+...
+340 |         .await
+    |          ^^^^^
+...
+354 |     let after_reserve_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+    |                                                                ^^^^^
+355 |     let last_sequence = get_last_sequence(&pool, "ledger").await.unwrap_or(None);
+    |                                                            ^^^^^
+...
+373 |     let last_seq_before = get_last_sequence(&pool, "ledger").await.unwrap_or(None);
+    |                                                              ^^^^^
+...
+376 |         .await
+    |          ^^^^^
+...
+393 |         .await
+    |          ^^^^^
+...
+472 |         .await
+    |          ^^^^^
+...
+486 |     let after_release_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+    |                                                                ^^^^^
+487 |     let last_sequence = get_last_sequence(&pool, "ledger").await.unwrap_or(None);
+    |                                                            ^^^^^
+...
+504 |     let last_seq_before = get_last_sequence(&pool, "ledger").await.unwrap_or(None);
+    |                                                              ^^^^^
+...
+507 |         .await
+    |          ^^^^^
+...
+524 |         .await
+    |          ^^^^^
+...
+581 |     cleanup_test_data(&pool).await;
+    |                              ^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#await_holding_lock
+    = note: `#[warn(clippy::await_holding_lock)]` on by default
+
+warning: this `MutexGuard` is held across an await point
+   --> crates/ledger/tests/integration_test.rs:598:9
+    |
+598 |     let _guard = TEST_MUTEX.lock().unwrap_or_else(|poisoned| {
+    |         ^^^^^^
+    |
+    = help: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+note: these are all the await points this lock is held through
+   --> crates/ledger/tests/integration_test.rs:614:32
+    |
+614 |     let pool = setup_test_db().await;
+    |                                ^^^^^
+615 |     cleanup_test_data(&pool).await;
+    |                              ^^^^^
+...
+625 |         .await
+    |          ^^^^^
+...
+632 |     let initial_event_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+    |                                                                ^^^^^
+...
+654 |         .await
+    |          ^^^^^
+...
+671 |         .await
+    |          ^^^^^
+...
+694 |         .await
+    |          ^^^^^
+...
+711 |         .await
+    |          ^^^^^
+...
+718 |     let before_settle_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+    |                                                                ^^^^^
+...
+752 |         .await
+    |          ^^^^^
+...
+758 |     let after_settle_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+    |                                                               ^^^^^
+...
+772 |         .await
+    |          ^^^^^
+...
+786 |         .await
+    |          ^^^^^
+...
+818 |         .await
+    |          ^^^^^
+...
+856 |         .await
+    |          ^^^^^
+...
+891 |         .await
+    |          ^^^^^
+...
+924 |     cleanup_test_data(&pool).await;
+    |                              ^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#await_holding_lock
+
+warning: this `MutexGuard` is held across an await point
+    --> crates/ledger/tests/integration_test.rs:941:9
+     |
+941  |     let _guard = TEST_MUTEX.lock().unwrap_or_else(|poisoned| {
+     |         ^^^^^^
+     |
+     = help: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+note: these are all the await points this lock is held through
+    --> crates/ledger/tests/integration_test.rs:956:32
+     |
+956  |     let pool = setup_test_db().await;
+     |                                ^^^^^
+957  |     cleanup_test_data(&pool).await;
+     |                              ^^^^^
+...
+966  |     let initial_event_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+     |                                                                ^^^^^
+...
+977  |             .await
+     |              ^^^^^
+...
+994  |             .await
+     |              ^^^^^
+...
+1011 |             .await
+     |              ^^^^^
+...
+1020 |     let after_ops_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+     |                                                            ^^^^^
+...
+1032 |         .await
+     |          ^^^^^
+...
+1046 |         .await
+     |          ^^^^^
+...
+1059 |         .await
+     |          ^^^^^
+...
+1101 |     cleanup_test_data(&pool).await;
+     |                              ^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#await_holding_lock
+
+warning: this `MutexGuard` is held across an await point
+    --> crates/ledger/tests/integration_test.rs:1117:9
+     |
+1117 |     let _guard = TEST_MUTEX.lock().unwrap_or_else(|poisoned| {
+     |         ^^^^^^
+     |
+     = help: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+note: these are all the await points this lock is held through
+    --> crates/ledger/tests/integration_test.rs:1132:32
+     |
+1132 |     let pool = setup_test_db().await;
+     |                                ^^^^^
+1133 |     cleanup_test_data(&pool).await;
+     |                              ^^^^^
+...
+1145 |     let initial_event_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+     |                                                                ^^^^^
+...
+1152 |         .await
+     |          ^^^^^
+...
+1169 |         .await
+     |          ^^^^^
+...
+1186 |         .await
+     |          ^^^^^
+...
+1193 |     let after_ops_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+     |                                                            ^^^^^
+...
+1211 |         .await
+     |          ^^^^^
+...
+1230 |         .await
+     |          ^^^^^
+...
+1281 |     cleanup_test_data(&pool).await;
+     |                              ^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#await_holding_lock
+
+warning: this `MutexGuard` is held across an await point
+    --> crates/ledger/tests/integration_test.rs:1298:9
+     |
+1298 |     let _guard = TEST_MUTEX.lock().unwrap_or_else(|poisoned| {
+     |         ^^^^^^
+     |
+     = help: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+note: these are all the await points this lock is held through
+    --> crates/ledger/tests/integration_test.rs:1314:32
+     |
+1314 |     let pool = setup_test_db().await;
+     |                                ^^^^^
+1315 |     cleanup_test_data(&pool).await;
+     |                              ^^^^^
+...
+1324 |         .await
+     |          ^^^^^
+...
+1332 |     let initial_event_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+     |                                                                ^^^^^
+...
+1350 |         .await
+     |          ^^^^^
+...
+1373 |         .await
+     |          ^^^^^
+...
+1380 |     let after_first_reserve = get_event_count(&pool, "ledger").await.unwrap_or(0);
+     |                                                                ^^^^^
+...
+1393 |         .await
+     |          ^^^^^
+...
+1402 |         .await
+     |          ^^^^^
+...
+1442 |         .await
+     |          ^^^^^
+...
+1449 |     let after_idempotent = get_event_count(&pool, "ledger").await.unwrap_or(0);
+     |                                                             ^^^^^
+...
+1462 |         .await
+     |          ^^^^^
+...
+1471 |         .await
+     |          ^^^^^
+...
+1528 |     cleanup_test_data(&pool).await;
+     |                              ^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#await_holding_lock
+
+warning: this `MutexGuard` is held across an await point
+    --> crates/ledger/tests/integration_test.rs:1544:9
+     |
+1544 |     let _guard = TEST_MUTEX.lock().unwrap_or_else(|poisoned| {
+     |         ^^^^^^
+     |
+     = help: consider using an async-aware `Mutex` type or ensuring the `MutexGuard` is dropped before calling `await`
+note: these are all the await points this lock is held through
+    --> crates/ledger/tests/integration_test.rs:1560:32
+     |
+1560 |     let pool = setup_test_db().await;
+     |                                ^^^^^
+1561 |     cleanup_test_data(&pool).await;
+     |                              ^^^^^
+...
+1570 |         .await
+     |          ^^^^^
+...
+1579 |     let initial_event_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+     |                                                                ^^^^^
+...
+1598 |         .await
+     |          ^^^^^
+...
+1615 |         .await
+     |          ^^^^^
+...
+1638 |         .await
+     |          ^^^^^
+...
+1655 |         .await
+     |          ^^^^^
+...
+1662 |     let before_trade_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+     |                                                               ^^^^^
+...
+1700 |         .await
+     |          ^^^^^
+...
+1706 |     let after_trade_count = get_event_count(&pool, "ledger").await.unwrap_or(0);
+     |                                                              ^^^^^
+...
+1720 |         .await
+     |          ^^^^^
+...
+1734 |         .await
+     |          ^^^^^
+...
+1766 |         .await
+     |          ^^^^^
+...
+1804 |         .await
+     |          ^^^^^
+...
+1837 |     cleanup_test_data(&pool).await;
+     |                              ^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#await_holding_lock
+
+warning: `ledger` (test "integration_test") generated 7 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.63s
+warning: the following packages contain code that will be rejected by a future version of Rust: sqlx-postgres v0.7.4
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

@@ -1,0 +1,10 @@
+2026-10-16T21:26:41.794828Z  INFO gateway_service: HTTP Gateway listening on 127.0.0.1:18080
+2026-10-16T21:26:44.400864Z  INFO gateway_service: Deposit request: user_id=1001 asset=USDT amount=100000000 scale=8
+2026-10-16T21:26:44.402111Z  INFO gateway_service: Deposit success: user_id=1001 asset=USDT amount=100000000
+2026-10-16T21:26:44.408773Z  INFO gateway_service: Deposit request: user_id=1002 asset=BTC amount=1000 scale=8
+2026-10-16T21:26:44.409318Z  INFO gateway_service: Deposit success: user_id=1002 asset=BTC amount=1000
+2026-10-16T21:26:44.416462Z  INFO gateway_service: Reserved 1000 BTC for order m0-smoke-sell-1
+2026-10-16T21:26:44.417378Z  INFO gateway_service: Stored response for idempotency key: m0-smoke-sell-1
+2026-10-16T21:26:44.424367Z  INFO gateway_service: Reserved 50000000 USDT for order m0-smoke-buy-1
+2026-10-16T21:26:44.424928Z  INFO gateway_service: Stored response for idempotency key: m0-smoke-buy-1
+2026-10-16T21:26:44.445674Z  INFO gateway_service: Returning cached response for idempotency key: m0-smoke-buy-1

@@ -1,0 +1,30 @@
+# Disposable Postgres for Scorpius tests and local runs.
+# Managed by scripts/test_db.sh. Uses its own project, container, volume and host
+# port so it cannot collide with a local Postgres (5432) or Supabase (5432x).
+name: scorpius-test
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: scorpius-postgres-test
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: scorpius_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - scorpius_test_pgdata:/var/lib/postgresql/data
+      # Applied only when the volume is first initialised.
+      - ../db/migrations/schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    healthcheck:
+      # TCP probe: the init-time server listens on the socket only, so this stays
+      # unhealthy until schema.sql has been applied.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d scorpius_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  scorpius_test_pgdata:
+    name: scorpius_test_pgdata

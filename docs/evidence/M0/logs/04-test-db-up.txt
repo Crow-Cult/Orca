@@ -1,0 +1,35 @@
+$ ./scripts/test_db.sh up
+ Network scorpius-test_default  Creating
+ Network scorpius-test_default  Created
+ Volume scorpius_test_pgdata  Creating
+ Volume scorpius_test_pgdata  Created
+ Container scorpius-postgres-test  Creating
+ Container scorpius-postgres-test  Created
+ Container scorpius-postgres-test  Starting
+ Container scorpius-postgres-test  Started
+ Container scorpius-postgres-test  Waiting
+ Container scorpius-postgres-test  Healthy
+Ready: DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test
+exit=0
+
+$ ./scripts/test_db.sh status
+NAME                     IMAGE         COMMAND                  SERVICE    CREATED         STATUS                   PORTS
+scorpius-postgres-test   postgres:15   "docker-entrypoint.s…"   postgres   3 seconds ago   Up 2 seconds (healthy)   127.0.0.1:55432->5432/tcp
+               List of relations
+ Schema |       Name        | Type  |  Owner   
+--------+-------------------+-------+----------
+ public | balance_snapshots | table | postgres
+ public | events            | table | postgres
+ public | idempotency_keys  | table | postgres
+ public | order_snapshots   | table | postgres
+ public | stream_sequences  | table | postgres
+ public | trades            | table | postgres
+ public | transaction_log   | table | postgres
+(7 rows)
+
+exit=0
+
+$ docker logs scorpius-postgres-test (errors)
+2026-10-16 21:24:45.444 UTC [48] LOG:  database system is ready to accept connections
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/001_schema.sql
+2026-10-16 21:24:45.859 UTC [1] LOG:  database system is ready to accept connections

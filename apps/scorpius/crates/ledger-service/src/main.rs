@@ -13,7 +13,9 @@ use proto::generated::ledger_service_server::LedgerServiceServer;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
 
-    let addr: SocketAddr = "0.0.0.0:50052".parse()?;
+    let addr: SocketAddr = std::env::var("LEDGER_LISTEN_ADDR")
+        .unwrap_or_else(|_| "0.0.0.0:50052".to_string())
+        .parse()?;
 
     let ledger = Ledger::new();
     let service = LedgerGrpcService::new(ledger);

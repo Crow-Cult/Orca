@@ -6,27 +6,13 @@ For **manual queries and testing** of the ledger, events, and OME (gRPC, HTTP, D
 
 ## Prerequisites
 
-1. **PostgreSQL Database**: You need a PostgreSQL database running. You can use Docker:
+1. **PostgreSQL Database**: start the disposable test database (127.0.0.1:55432):
 
 ```bash
-docker run --name scorpius-postgres \
-  -e POSTGRES_PASSWORD=postgres \
-  -e POSTGRES_DB=scorpius_test \
-  -p 5432:5432 \
-  -d postgres:15
+./scripts/test_db.sh up
 ```
 
-2. **Database Schema**: Run the schema migration:
-
-```bash
-psql -h localhost -U postgres -d scorpius_test -f infra/db/migrations/schema.sql
-```
-
-Or if using Docker:
-
-```bash
-docker exec -i scorpius-postgres psql -U postgres -d scorpius_test < infra/db/migrations/schema.sql
-```
+2. **Database Schema**: applied automatically on first start. Use `./scripts/test_db.sh reset` to recreate it.
 
 ## Running Tests
 
@@ -36,7 +22,7 @@ Tests for ledger, event store, and balance read model:
 
 ```bash
 cd crates/ledger
-DATABASE_URL=postgresql://postgres:postgres@localhost/scorpius_test cargo test --test integration_test
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test cargo test --test integration_test
 ```
 
 ### Matching Engine Tests
@@ -54,7 +40,7 @@ Run all tests from the workspace root:
 
 ```bash
 # Set database URL
-export DATABASE_URL=postgresql://postgres:postgres@localhost/scorpius_test
+export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test
 
 # Run ledger integration tests
 cargo test --package ledger --test integration_test
@@ -88,7 +74,7 @@ cargo test
 
 ## Environment Variables
 
-- `DATABASE_URL`: PostgreSQL connection string (default: `postgresql://postgres:postgres@localhost/scorpius_test`)
+- `DATABASE_URL`: PostgreSQL connection string (default: `postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test`). The database name must end in `_test`.
 
 ## Troubleshooting
 

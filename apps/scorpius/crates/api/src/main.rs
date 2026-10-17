@@ -47,7 +47,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .with_state(state);
 
-    let addr: SocketAddr = "0.0.0.0:8081".parse()?;
+    let addr: SocketAddr = std::env::var("API_LISTEN_ADDR")
+        .unwrap_or_else(|_| "0.0.0.0:8081".to_string())
+        .parse()?;
     tracing::info!("Balance API listening on {}", addr);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;

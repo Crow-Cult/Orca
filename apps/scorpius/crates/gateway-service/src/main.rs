@@ -140,13 +140,14 @@ struct ErrorBody {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
 
-    let matching_channel = Channel::from_static("http://127.0.0.1:50051")
-        .connect()
-        .await?;
+    let matching_url =
+        std::env::var("MATCHING_GRPC_URL").unwrap_or_else(|_| "http://127.0.0.1:50051".to_string());
+    let ledger_url =
+        std::env::var("LEDGER_GRPC_URL").unwrap_or_else(|_| "http://127.0.0.1:50052".to_string());
 
-    let ledger_channel = Channel::from_static("http://127.0.0.1:50052")
-        .connect()
-        .await?;
+    let matching_channel = Channel::from_shared(matching_url)?.connect().await?;
+
+    let ledger_channel = Channel::from_shared(ledger_url)?.connect().await?;
 
     let matching_client = MatchingServiceClient::new(matching_channel);
     let ledger_client = LedgerServiceClient::new(ledger_channel);
@@ -166,7 +167,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/ledger", get(get_ledger))
         .with_state(state);
 
-    let addr: SocketAddr = "0.0.0.0:8080".parse()?;
+    let addr: SocketAddr = std::env::var("GATEWAY_LISTEN_ADDR")
+        .unwrap_or_else(|_| "0.0.0.0:8080".to_string())
+        .parse()?;
     tracing::info!("HTTP Gateway listening on {}", addr);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;

@@ -1,7 +1,7 @@
 //! Integration tests for ledger, event store, and read models
 //!
 //! These tests require a PostgreSQL database. Set DATABASE_URL environment variable:
-//! DATABASE_URL=postgresql://user:password@localhost/scorpius_test
+//! DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test (scripts/test_db.sh up)
 //!
 //! Run with: cargo test --test integration_test
 //!
@@ -66,8 +66,20 @@ async fn get_all_sequences(
 
 /// Setup a test database connection pool
 async fn setup_test_db() -> Arc<Pool<Postgres>> {
-    let database_url = std::env::var("DATABASE_URL")
-        .unwrap_or_else(|_| "postgresql://postgres:postgres@localhost/scorpius_test".to_string());
+    let database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
+        "postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test".to_string()
+    });
+
+    // cleanup_test_data deletes the whole ledger event stream.
+    let db_name = database_url
+        .split('?')
+        .next()
+        .and_then(|url| url.rsplit('/').next())
+        .unwrap_or_default();
+    assert!(
+        db_name.ends_with("_test"),
+        "Refusing to run ledger integration tests against database '{db_name}': name must end in '_test'"
+    );
 
     eprintln!(
         "🔌 Connecting to database: {}",

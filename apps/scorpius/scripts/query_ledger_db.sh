@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Query ledger and related tables in scorpius-postgres.
+# Query ledger and related tables in the Scorpius test Postgres (scripts/test_db.sh).
 # Usage: ./scripts/query_ledger_db.sh [scorpius_test|postgres]
 # Default DB: scorpius_test
 # Override container: SCORPIUS_POSTGRES_CONTAINER=other-postgres ./scripts/query_ledger_db.sh
 
 set -e
-CONTAINER="${SCORPIUS_POSTGRES_CONTAINER:-scorpius-postgres}"
+CONTAINER="${SCORPIUS_POSTGRES_CONTAINER:-scorpius-postgres-test}"
 DB="${1:-scorpius_test}"
 
 echo "=== Ledger state in $DB (container: $CONTAINER) ==="

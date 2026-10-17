@@ -1,0 +1,53 @@
+# smoke test 2026-10-16T21:26:44Z — overrides: matching 127.0.0.1:50061, ledger 127.0.0.1:50062, gateway 127.0.0.1:18080, api 127.0.0.1:18081
+
+$ grpcurl -plaintext 127.0.0.1:50061 grpc.health.v1.Health/Check
+Error invoking method "grpc.health.v1.Health/Check": target server does not expose service "grpc.health.v1.Health"
+
+$ grpcurl -plaintext 127.0.0.1:50062 grpc.health.v1.Health/Check
+Error invoking method "grpc.health.v1.Health/Check": target server does not expose service "grpc.health.v1.Health"
+
+$ grpcurl -plaintext 127.0.0.1:50061 list
+exchange.ledger.LedgerService
+exchange.marketdata.MarketDataService
+exchange.matching.MatchingService
+grpc.reflection.v1alpha.ServerReflection
+
+$ grpcurl -plaintext 127.0.0.1:50062 list
+exchange.ledger.LedgerService
+exchange.marketdata.MarketDataService
+exchange.matching.MatchingService
+grpc.reflection.v1alpha.ServerReflection
+
+$ curl -s 127.0.0.1:18080/
+{"service":"gateway","status":"ok","endpoints":["GET  /","POST /orders","GET  /orderbook","GET  /orders/resting","POST /ledger/deposit","GET  /ledger"]}
+HTTP 200
+
+$ curl -s 127.0.0.1:18081/health
+OK
+HTTP 200
+
+# functional probe (documented MANUAL_TESTING example values)
+$ POST /ledger/deposit 1001 USDT 100000000 scale 8
+{"success":true,"reason":""}
+HTTP 200
+$ POST /ledger/deposit 1002 BTC 1000 scale 8
+{"success":true,"reason":""}
+HTTP 200
+$ POST /orders sell 1002 limit price 50000 qty 1000 scale 8
+{"accepted":true,"trades":[]}
+HTTP 200
+$ POST /orders buy 1001 limit price 50000 qty 1000 scale 8
+{"accepted":true,"trades":[{"trade_id":"1","buyer_id":"1001","seller_id":"1002","base_asset":"BTC","quote_asset":"USDT","base_amount":1000,"quote_amount":0,"scale":8}]}
+HTTP 200
+$ GET /ledger (after fill)
+{"balances":[{"user_id":"1001","asset":"USDT","available_amount":50000000,"available_scale":8,"locked_amount":50000000,"locked_scale":8},{"user_id":"1002","asset":"BTC","available_amount":0,"available_scale":8,"locked_amount":1000,"locked_scale":8}]}
+HTTP 200
+$ GET /orderbook
+{"bids":[],"asks":[]}
+HTTP 200
+$ POST /orders (same Idempotency-Key, different body: qty 1)
+{"accepted":true,"trades":[{"trade_id":"1","buyer_id":"1001","seller_id":"1002","base_asset":"BTC","quote_asset":"USDT","base_amount":1000,"quote_amount":0,"scale":8}]}
+HTTP 200
+$ GET /balances/1001 (api read model)
+{"error":"No balances found","details":"User 1001 has no balances"}
+HTTP 404

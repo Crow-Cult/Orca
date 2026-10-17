@@ -2,6 +2,10 @@
 
 A modern, scalable platform built with a monorepo architecture using NestJS, Supabase, and Kysely.
 
+## Scorpius MVP planning
+
+See [the project documentation](docs/README.md) for the [MVP plan, KPIs, and roadmap](docs/MVP_PLAN.md), current implementation assessment, and proposed microservices architecture.
+
 ## Project Overview
 
 Orca Revenant is organized as a monorepo using pnpm workspaces and Turborepo for efficient dependency management and build processes. The project combines a robust backend with integrated database systems and comprehensive documentation.
