@@ -15,9 +15,6 @@ node_modules
 # Testing
 coverage
 
-# Turbo
-.turbo
-
 # Vercel
 .vercel
 
@@ -35,3 +32,8 @@ yarn-error.log*
 # Misc
 .DS_Store
 *.pem
+
+# Nx
+.nx/cache
+.nx/workspace-data
+.nx/migrate-runs

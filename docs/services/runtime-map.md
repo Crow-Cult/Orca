@@ -96,7 +96,7 @@ Health checks must not expose secrets, balances or account data.
 | `api` reads `scorpius_test` | MANUAL_TESTING.md examples | Code default is `postgresql://localhost/scorpius`; tests and scripts default to `scorpius_test` | Always set `DATABASE_URL` explicitly; documented in `.env.example` |
 | Gateway upstreams fixed | MANUAL_TESTING.md run order | Previously hard-coded; now env-overridable with the same defaults | Documented |
 | `cargo run --package matching` | Not documented | Starts a second matching server on 50051 without reflection; `manual_test_grpc.sh list` fails against it | Marked unsupported above |
-| Root `pnpm start:dev` starts all applications | Root [README.md](../../README.md) | Runs `turbo dev`, while [turbo.json](../../turbo.json) defines `start:dev`; Scorpius has no `package.json` and is never started by pnpm/Turbo | Recorded; root tooling outside M0 Scorpius scope |
+| Root `pnpm start:dev` starts all applications | Root [README.md](../../README.md) | Runs Nx `start:dev` for JavaScript projects tagged `scope:js` (the Nest backend). Scorpius is not started; use `pnpm check:scorpius` or `nx run scorpius:...` | Recorded; root tooling outside M0 Scorpius scope |
 | Root `docker-compose.yml` is the local stack | Root README, CURRENT_STATE | Contains only `redis` and `backend`; no Scorpius service or Postgres | Scorpius test DB uses its own compose project |
 | Deploy workflow deploys Scorpius | [deploy-development.yml](../../apps/scorpius/.github/workflows/deploy-development.yml) | Runs `cargo build --release`; deploy step is an `echo` placeholder. It sits under `apps/scorpius/.github`, which GitHub does not run from a monorepo subdirectory | Recorded for M3-E01-T01 (CI) |
 

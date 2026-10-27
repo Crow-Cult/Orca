@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { HistoricalPrice, Resolution } from "../../price.abstract";
+import { HistoricalPrice } from "../../price.abstract";
 import { ConfigType } from "@nestjs/config";
 import binanceConfig from "./binance.config";
 import { HttpService } from "@nestjs/axios";

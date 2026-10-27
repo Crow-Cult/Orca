@@ -6,7 +6,7 @@ Status vocabulary: **Implemented component** means substantive code exists; **Pa
 
 | Area | Status | Evidence | Remaining MVP work |
 | --- | --- | --- | --- |
-| Workspace | Implemented component | Root `package.json`, `pnpm-workspace.yaml`, `apps/scorpius/Cargo.toml` | Unified repeatable startup and checks for Rust, NestJS, and frontend |
+| Workspace | Implemented component | Root `package.json`, `pnpm-workspace.yaml`, `nx.json` (Nx task runner), `apps/scorpius/Cargo.toml` | Unified startup of Rust services and the frontend |
 | Matching | Partial | [engine](../apps/scorpius/crates/matching/src/engine.rs), [order book](../apps/scorpius/crates/matching/src/orderbook.rs), unit/integration test source | Durable commands/events, replay, market isolation, stable IDs, validated order semantics |
 | Matching gRPC | Partial | [adapter](../apps/scorpius/crates/matching/src/grpc.rs), [entry point](../apps/scorpius/crates/matching-service/src/main.rs) | Single engine receives different market IDs; book queries ignore market filter; duplicates rely on current resting orders |
 | Ledger core | Implemented component | [core](../apps/scorpius/crates/ledger/src/core.rs) | Deposit, reserve, release, settlement primitives exist; validate arithmetic, atomicity, accounting invariants, and reservations per order |

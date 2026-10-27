@@ -1,0 +1,57 @@
+{
+  "name": "scorpius",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/scorpius",
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*",
+        "!{projectRoot}/target/**/*",
+        "{projectRoot}/.env*"
+      ],
+      "outputs": [],
+      "options": {
+        "command": "cargo build --workspace --all-targets",
+        "cwd": "apps/scorpius"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*",
+        "!{projectRoot}/target/**/*",
+        "{projectRoot}/.env*"
+      ],
+      "outputs": [],
+      "options": {
+        "command": "cargo clippy --workspace --all-targets",
+        "cwd": "apps/scorpius"
+      }
+    },
+    "fmt": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*",
+        "!{projectRoot}/target/**/*"
+      ],
+      "outputs": [],
+      "options": {
+        "command": "cargo fmt --all -- --check",
+        "cwd": "apps/scorpius"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "./scripts/test_all.sh",
+        "cwd": "apps/scorpius"
+      }
+    }
+  }
+}

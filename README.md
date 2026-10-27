@@ -8,16 +8,16 @@ See [the project documentation](docs/README.md) for the [MVP plan, KPIs, and roa
 
 ## Project Overview
 
-Orca Revenant is organized as a monorepo using pnpm workspaces and Turborepo for efficient dependency management and build processes. The project combines a robust backend with integrated database systems and comprehensive documentation.
+Orca Revenant is organized as a monorepo using pnpm workspaces and Nx. pnpm installs JavaScript dependencies. Nx orders and caches tasks. Cargo and Poetry still build Scorpius and the agents app.
 
 ## Tech Stack
 
 - **Backend**: NestJS with TypeScript
 - **Database**: PostgreSQL via Supabase
 - **ORM**: Kysely for type-safe SQL query building
-- **Documentation**: Docusaurus
+- **Documentation**: Repository docs in `docs/`
 - **Package Management**: pnpm
-- **Monorepo Management**: Turborepo
+- **Task Runner**: Nx
 - **Job Queue**: BullMQ
 - **API Documentation**: Swagger
 
@@ -25,12 +25,14 @@ Orca Revenant is organized as a monorepo using pnpm workspaces and Turborepo for
 
 ```
 orca-revenant/
-├── apps/                    # Application packages
-│   └── backend/             # NestJS backend application
-├── packages/                # Shared packages
+├── apps/
+│   ├── backend/             # NestJS backend application
+│   ├── scorpius/            # Rust exchange services (Cargo)
+│   └── agents/              # Python agents (Poetry, Make)
+├── packages/
 │   └── types/               # Shared TypeScript type definitions
 ├── database/                # Database migrations and seeds
-├── doc/                     # Documentation site
+├── docs/                    # Project documentation
 ├── supabase/                # Supabase configuration
 ```
 
@@ -71,7 +73,7 @@ orca-revenant/
    pnpm db:reset
    ```
 
-6. Start the development servers:
+6. Start the Nest backend:
    ```bash
    pnpm start:dev
    ```
@@ -80,19 +82,19 @@ orca-revenant/
 
 ### Running Services
 
-- **All Applications**:
+- **Nest backend** (`start:dev` runs only JavaScript projects tagged `scope:js`; it does not start Scorpius):
   ```bash
   pnpm start:dev
   ```
 
-- **Backend Only**:
+- **Backend only**:
   ```bash
   pnpm app:backend
   ```
 
-- **Documentation Site**:
+- **Task graph**:
   ```bash
-  pnpm doc:start
+  pnpm graph
   ```
 
 ### Database Management
@@ -119,20 +121,37 @@ orca-revenant/
 
 ### Other Commands
 
-- **Build All Projects**:
+- **Build Nest backend and shared types**:
   ```bash
   pnpm build
   ```
 
-- **Lint Code**:
+- **Lint the Nest backend**:
   ```bash
   pnpm lint
   ```
 
-- **Format Code**:
+- **Typecheck Nest backend and shared types**:
+  ```bash
+  pnpm typecheck
+  ```
+
+- **Format JavaScript and Markdown**:
   ```bash
   pnpm format
   ```
+
+- **Scorpius format, clippy, and build** (Cargo; does not start services):
+  ```bash
+  pnpm check:scorpius
+  ```
+  `nx run scorpius:test` runs `apps/scorpius/scripts/test_all.sh` and needs the disposable test database described in [apps/scorpius/README.md](apps/scorpius/README.md).
+
+- **Agents lint and tests** (Poetry via Make):
+  ```bash
+  pnpm check:agents
+  ```
+  `nx run agents:format` rewrites Python formatting.
 
 ## Contributing
 
