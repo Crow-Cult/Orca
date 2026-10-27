@@ -1,5 +1,3 @@
-use std::sync::{Arc, Mutex};
-
 use tonic::{Request, Response, Status};
 
 use proto::generated::{
@@ -8,20 +6,26 @@ use proto::generated::{
     ReserveResponse, SettleTradeRequest, SettleTradeResponse,
 };
 
-use crate::core::Ledger;
 use scorpius_core::Money;
+
+use crate::durable::{
+    DepositCommand, DurableLedger, ReleaseCommand, ReserveCommand, SettleCommand,
+};
 
 #[derive(Clone)]
 pub struct LedgerGrpcService {
-    ledger: Arc<Mutex<Ledger>>,
+    ledger: DurableLedger,
 }
 
 impl LedgerGrpcService {
-    pub fn new(ledger: Ledger) -> Self {
-        Self {
-            ledger: Arc::new(Mutex::new(ledger)),
-        }
+    pub fn new(ledger: DurableLedger) -> Self {
+        Self { ledger }
     }
+}
+
+fn unavailable(error: impl std::fmt::Display) -> Status {
+    tracing::error!("ledger command failed: {error}");
+    Status::unavailable("ledger unavailable")
 }
 
 #[tonic::async_trait]
@@ -31,18 +35,22 @@ impl LedgerService for LedgerGrpcService {
         request: Request<ReserveRequest>,
     ) -> Result<Response<ReserveResponse>, Status> {
         let req = request.into_inner();
-        let amount = Money::new(req.amount, req.scale);
-
-        let mut ledger = self.ledger.lock().unwrap();
-        match ledger.reserve(&req.request_id, &req.user_id, &req.asset, amount) {
-            Ok(_) => Ok(Response::new(ReserveResponse {
-                success: true,
-                reason: "".into(),
+        match self
+            .ledger
+            .reserve(ReserveCommand {
+                request_id: req.request_id,
+                order_id: req.order_id,
+                account: req.user_id,
+                asset: req.asset,
+                amount: Money::new(req.amount, req.scale),
+            })
+            .await
+        {
+            Ok(outcome) => Ok(Response::new(ReserveResponse {
+                success: outcome.success,
+                reason: outcome.reason,
             })),
-            Err(e) => Ok(Response::new(ReserveResponse {
-                success: false,
-                reason: e.into(),
-            })),
+            Err(error) => Err(unavailable(error)),
         }
     }
 
@@ -51,12 +59,22 @@ impl LedgerService for LedgerGrpcService {
         request: Request<ReleaseRequest>,
     ) -> Result<Response<ReleaseResponse>, Status> {
         let req = request.into_inner();
-        let amount = Money::new(req.amount, req.scale);
-
-        let mut ledger = self.ledger.lock().unwrap();
-        match ledger.release(&req.request_id, &req.user_id, &req.asset, amount) {
-            Ok(_) => Ok(Response::new(ReleaseResponse { success: true })),
-            Err(_) => Ok(Response::new(ReleaseResponse { success: false })),
+        match self
+            .ledger
+            .release(ReleaseCommand {
+                request_id: req.request_id,
+                order_id: req.order_id,
+                account: req.user_id,
+                asset: req.asset,
+                amount: Money::new(req.amount, req.scale),
+            })
+            .await
+        {
+            Ok(outcome) => Ok(Response::new(ReleaseResponse {
+                success: outcome.success,
+                reason: outcome.reason,
+            })),
+            Err(error) => Err(unavailable(error)),
         }
     }
 
@@ -65,21 +83,32 @@ impl LedgerService for LedgerGrpcService {
         request: Request<SettleTradeRequest>,
     ) -> Result<Response<SettleTradeResponse>, Status> {
         let req = request.into_inner();
-        let base = Money::new(req.base_amount, req.scale);
-        let quote = Money::new(req.quote_amount, req.scale);
-
-        let mut ledger = self.ledger.lock().unwrap();
-        match ledger.settle_trade(
-            &req.trade_id,
-            &req.buyer_id,
-            &req.seller_id,
-            &req.base_asset,
-            &req.quote_asset,
-            base,
-            quote,
-        ) {
-            Ok(_) => Ok(Response::new(SettleTradeResponse { success: true })),
-            Err(_) => Ok(Response::new(SettleTradeResponse { success: false })),
+        match self
+            .ledger
+            .settle(SettleCommand {
+                trade_id: req.trade_id,
+                buyer_id: req.buyer_id,
+                seller_id: req.seller_id,
+                buyer_order_id: req.buyer_order_id,
+                seller_order_id: req.seller_order_id,
+                base_asset: req.base_asset,
+                quote_asset: req.quote_asset,
+                base_amount: req.base_amount,
+                base_scale: req.base_scale,
+                quote_amount: req.quote_amount,
+                quote_notional: req.quote_notional,
+                quote_scale: req.quote_scale,
+                legacy_scale: req.scale,
+                buyer_fee: req.buyer_fee,
+                seller_fee: req.seller_fee,
+            })
+            .await
+        {
+            Ok(outcome) => Ok(Response::new(SettleTradeResponse {
+                success: outcome.success,
+                reason: outcome.reason,
+            })),
+            Err(error) => Err(unavailable(error)),
         }
     }
 
@@ -88,17 +117,21 @@ impl LedgerService for LedgerGrpcService {
         request: Request<DepositRequest>,
     ) -> Result<Response<DepositResponse>, Status> {
         let req = request.into_inner();
-        let amount = Money::new(req.amount, req.scale);
-        let mut ledger = self.ledger.lock().unwrap();
-        match ledger.deposit(&req.request_id, &req.user_id, &req.asset, amount) {
-            Ok(_) => Ok(Response::new(DepositResponse {
-                success: true,
-                reason: String::new(),
+        match self
+            .ledger
+            .deposit(DepositCommand {
+                request_id: req.request_id,
+                account: req.user_id,
+                asset: req.asset,
+                amount: Money::new(req.amount, req.scale),
+            })
+            .await
+        {
+            Ok(outcome) => Ok(Response::new(DepositResponse {
+                success: outcome.success,
+                reason: outcome.reason,
             })),
-            Err(e) => Ok(Response::new(DepositResponse {
-                success: false,
-                reason: e.into(),
-            })),
+            Err(error) => Err(unavailable(error)),
         }
     }
 
@@ -106,19 +139,22 @@ impl LedgerService for LedgerGrpcService {
         &self,
         _request: Request<GetBalancesRequest>,
     ) -> Result<Response<GetBalancesResponse>, Status> {
-        let ledger = self.ledger.lock().unwrap();
-        let balances: Vec<BalanceEntry> = ledger
-            .list_balances()
-            .into_iter()
-            .map(|((user_id, asset), bal)| BalanceEntry {
-                user_id,
-                asset,
-                available_amount: bal.available.amount,
-                available_scale: bal.available.scale,
-                locked_amount: bal.locked.amount,
-                locked_scale: bal.locked.scale,
-            })
-            .collect();
-        Ok(Response::new(GetBalancesResponse { balances }))
+        match self.ledger.balances().await {
+            Ok(balances) => {
+                let balances = balances
+                    .into_iter()
+                    .map(|balance| BalanceEntry {
+                        user_id: balance.account,
+                        asset: balance.asset,
+                        available_amount: balance.available,
+                        available_scale: balance.scale,
+                        locked_amount: balance.locked,
+                        locked_scale: balance.scale,
+                    })
+                    .collect();
+                Ok(Response::new(GetBalancesResponse { balances }))
+            }
+            Err(error) => Err(unavailable(error)),
+        }
     }
 }

@@ -84,8 +84,8 @@ More examples (replay, idempotency, gaps, monitoring): **`infra/db/migrations/qu
 
   Then run `./scripts/query_ledger_db.sh scorpius_test`. Each test cleans up its ledger events, so expect little data after the run (`SKIP_LEDGER_TEST_CLEANUP` is not implemented).
 
-- **Option B – Services**
-  The **ledger-service** and **matching-service** binaries currently use **in-memory** state (no Postgres). The **Balance API** (`crates/api`) reads from the DB (`balance_snapshots`). So for manual testing that shows up in the DB, use Option A (tests) or a future service that uses the event-sourced ledger + Postgres.
+- **Option B – ledger-service**
+  `ledger-service` writes the journal, balances, reservations, and settlement receipts to Postgres. It requires `DATABASE_URL` and the database name must end in `_test`. Deposits debit `LEDGER_SOURCE_ACCOUNT` (default `platform-source`). Settlement credits fees to `LEDGER_FEE_ACCOUNT` (default `platform-fees`). **matching-service** also requires `DATABASE_URL` (the name must end in `_test`). Each place or cancel commits the outcome on stream `matching:{market_id}` and one `matching.outbox` row per fill before the response. A restart does not rebuild the live book. The Balance API reads `balance_snapshots`, which `ledger-service` updates for numeric customer accounts.
 
 ---
 
@@ -103,11 +103,13 @@ Ledger and matching are exposed via gRPC. You can call them with **grpcurl** (or
 ### Start services
 
 ```bash
-# Terminal 1 – Matching
-cargo run --package matching-service
+# Terminal 1 – Matching (Postgres; database name must end in _test)
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test \
+  cargo run --package matching-service
 
-# Terminal 2 – Ledger
-cargo run --package ledger-service
+# Terminal 2 – Ledger (Postgres; database name must end in _test)
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test \
+  cargo run --package ledger-service
 ```
 
 ### grpcurl examples
@@ -197,16 +199,23 @@ grpcurl -plaintext -d '{
 
 **Ledger – SettleTrade**
 
+Settlement consumes an existing buyer quote reservation and seller base reservation. `buyer_order_id` and `seller_order_id` are required. Fees are supplied by the caller; the ledger credits `LEDGER_FEE_ACCOUNT` (default `platform-fees`) and does not recompute the ppm schedule. A repeated `trade_id` returns the original receipt.
+
 ```bash
 grpcurl -plaintext -d '{
   "trade_id": "trade-1",
   "buyer_id": "1001",
   "seller_id": "1002",
-  "base_asset": "BTC",
-  "quote_asset": "USDT",
-  "base_amount": 1000,
-  "quote_amount": 50000,
-  "scale": 8
+  "base_asset": "SOL",
+  "quote_asset": "USDC",
+  "base_amount": 10000000,
+  "base_scale": 9,
+  "quote_notional": 649900000,
+  "quote_scale": 6,
+  "buyer_order_id": 11,
+  "seller_order_id": 12,
+  "buyer_fee": 454930,
+  "seller_fee": 259960
 }' localhost:50052 exchange.ledger.LedgerService/SettleTrade
 ```
 
@@ -216,7 +225,7 @@ Convenience script (same calls via script):
 ./scripts/manual_test_grpc.sh
 ```
 
-Note: **ledger-service** and **matching-service** use in-memory state; restarts clear it. They do not persist to Postgres.
+Note: **ledger-service** persists to Postgres and rebuilds balances by replaying stream `ledger` on startup. **matching-service** persists each place or cancel to Postgres before it responds. A retry of the same command returns that stored outcome. A restart still clears the live book, because the process does not replay the matching log yet. Omitting `order_id` on reserve uses `request_id` as the reservation key. Release of that reservation must move exactly the unconsumed remainder. A release `request_id` ending in `:release` names the reservation created by the prefix, which is what the gateway sends.
 
 ---
 
@@ -228,11 +237,13 @@ Note: **ledger-service** and **matching-service** use in-memory state; restarts 
 - **Run order:** Start **matching-service** and **ledger-service** first, then the gateway. If the gateway fails to connect, start the other two in separate terminals.
 
 ```bash
-# Terminal 1 – Matching (port 50051)
-cargo run --package matching-service
+# Terminal 1 – Matching (port 50051). DATABASE_URL must name a *_test database.
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test \
+  cargo run --package matching-service
 
-# Terminal 2 – Ledger (port 50052)
-cargo run --package ledger-service
+# Terminal 2 – Ledger (port 50052). DATABASE_URL must name a *_test database.
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test \
+  cargo run --package ledger-service
 
 # Terminal 3 – Gateway (port 8080). Trusted-test identity is local-only.
 SCORPIUS_TRUSTED_TEST_IDENTITY=1 cargo run --package gateway-service
@@ -280,7 +291,7 @@ curl -s -H "x-scorpius-test-subject: user-a" \
   "http://localhost:8080/orders/resting?market_id=2"
 ```
 
-**Ledger – deposit (fund the caller's account, in-memory):**
+**Ledger – deposit (fund the caller's account; persisted, balanced by `platform-source`):**
 
 ```bash
 curl -s -X POST http://localhost:8080/ledger/deposit \
@@ -289,7 +300,7 @@ curl -s -X POST http://localhost:8080/ledger/deposit \
   -d '{"asset_id": 4, "amount": "10000.000000"}'
 ```
 
-**Ledger – list all balances (in-memory ledger state):**
+**Ledger – list all balances (durable ledger, including source and fee accounts):**
 
 ```bash
 curl -s http://localhost:8080/ledger
@@ -308,9 +319,9 @@ Run **matching-service**, **ledger-service**, then **gateway-service** (see run 
 | **2** | Place a **sell** order | POST | `/orders` | Same URL, `"side":"sell"`. Deposit SOL (`asset_id` 3) for a second subject first. |
 | **3** | Check the **orderbook** (bids/asks) | GET | `/orderbook?market_id=2` | `curl -s "http://localhost:8080/orderbook?market_id=2"` |
 | **3b** | Check **resting orders** (each of the caller's orders on the book) | GET | `/orders/resting?market_id=2` | Include the test-subject header. |
-| **4** | Check the **ledger** (in-memory balances) | GET | `/ledger` | `curl -s http://localhost:8080/ledger` |
+| **4** | Check the **ledger** (durable balances) | GET | `/ledger` | `curl -s http://localhost:8080/ledger` |
 
-To inspect **database** state (events, balance snapshots, order snapshots) use `./scripts/query_ledger_db.sh` or the Balance API (section below). The gateway’s **GET /ledger** shows the **in-memory** ledger used by matching + ledger services.
+To inspect **database** state (events, balance snapshots, `ledger.reservations`, `ledger.settlement_receipts`, `matching.outbox`) use `./scripts/query_ledger_db.sh` or the Balance API (section below). The gateway’s **GET /ledger** reads the durable ledger. Matching outcomes are in `public.events` where `stream_id` is `matching:{market_id}`. The live order book is still matching-service memory and is empty after a matching-service restart.
 
 **Why is the orderbook empty after I placed a buy and a sell?** If the buy and sell are at the **same price** (e.g. both at `65000.00`), they **match immediately**: the second order fills against the first, so both leave the book. You get empty bids and asks. To see orders on the book, use **different prices** (e.g. buy at `65000.00`, sell at `65100.00`) so they don't match.
 
@@ -331,7 +342,7 @@ Get one asset:
 curl -s http://localhost:8081/balances/1001/USDT
 ```
 
-Balances come from the **balance read model** (`balance_snapshots`), which is updated by projecting **ledger events**. So to see non-empty balances from the API, you need projected ledger events in the DB. Gateway deposits do not reach it: the serving ledger is in-memory.
+Balances come from `balance_snapshots`. `ledger-service` updates that table for numeric customer accounts in the same transaction as the journal. Platform source and fee accounts are in `ledger.balances` and are not copied into `balance_snapshots`. A gateway deposit of a numeric test account therefore shows up here after the ledger commits.
 
 ---
 
@@ -359,9 +370,9 @@ Balances come from the **balance read model** (`balance_snapshots`), which is up
    - Start API: `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/scorpius_test cargo run --package api`
    - `curl http://localhost:8081/balances/1001` (and 1002, 1003 if tests created them).
 
-5. **Test OME + Ledger gRPC** (in-memory, no DB)
+5. **Test OME + Ledger gRPC**
 
-   - Start matching-service and ledger-service.
+   - Start matching-service and ledger-service with `DATABASE_URL` pointing at `scorpius_test` (the name must end in `_test`).
    - Use grpcurl or `./scripts/manual_test_grpc.sh` to call PlaceOrder, Reserve, Release, SettleTrade.
 
 6. **Test Gateway** (optional)
@@ -381,5 +392,5 @@ Balances come from the **balance read model** (`balance_snapshots`), which is up
 | Call Ledger (Reserve/Release/Settle) | grpcurl to `localhost:50052` or `manual_test_grpc.sh`                     |
 | Place order via HTTP                 | Gateway `POST /orders` (run matching + ledger first)                      |
 | Orderbook (bids/asks)                | Gateway `GET /orderbook` or `GET /orders/resting`                         |
-| Ledger (in-memory balances)         | Gateway `GET /ledger`; fund users with `POST /ledger/deposit`             |
+| Ledger (durable balances)           | Gateway `GET /ledger`; fund users with `POST /ledger/deposit`             |
 | Read balances from DB                | Balance API `GET /balances/:user_id` (needs DB + projected ledger events) |

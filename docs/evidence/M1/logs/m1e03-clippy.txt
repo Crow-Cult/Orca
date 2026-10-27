@@ -1,0 +1,55 @@
+    Checking smallvec v1.15.1
+    Checking form_urlencoded v1.2.2
+    Checking http v1.4.0
+    Checking rand_core v0.10.1
+   Compiling getrandom v0.4.3
+    Checking atomic-waker v1.1.2
+    Checking sync_wrapper v1.0.2
+    Checking ryu v1.0.22
+    Checking wait-timeout v0.2.1
+    Checking serde_path_to_error v0.1.20
+    Checking quick-error v1.2.3
+    Checking tower v0.5.3
+    Checking bit-vec v0.10.1
+    Checking core_detect v1.0.0
+    Checking rusty-fork v0.3.1
+    Checking regex-syntax v0.8.8
+    Checking chacha20 v0.10.2
+    Checking serde_urlencoded v0.7.1
+    Checking parking_lot_core v0.9.12
+    Checking icu_normalizer v2.1.1
+    Checking tracing-subscriber v0.3.22
+    Checking rand_xorshift v0.5.0
+    Checking parking_lot v0.12.5
+    Checking bit-set v0.11.1
+    Checking unarray v0.1.4
+    Checking dashmap v5.5.3
+    Checking proto v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/proto)
+    Checking app v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/app)
+    Checking market-data v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/market-data)
+    Checking futures-intrusive v0.5.0
+    Checking gateway v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/gateway)
+    Checking idna_adapter v1.2.1
+    Checking idna v1.1.0
+    Checking http-body v1.0.1
+    Checking hyper v1.8.1
+    Checking http-body-util v0.1.3
+    Checking url v2.5.8
+    Checking axum-core v0.4.5
+    Checking sqlx-core v0.7.4
+    Checking hyper-util v0.1.19
+    Checking rand v0.10.3
+    Checking proptest v1.12.0
+    Checking axum v0.7.9
+    Checking sqlx-postgres v0.7.4
+    Checking scorpius_core v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/core)
+    Checking sqlx v0.7.4
+    Checking matching v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/matching)
+    Checking ledger v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger)
+    Checking gateway-service v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/gateway-service)
+    Checking matching-service v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/matching-service)
+    Checking api v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/api)
+    Checking ledger-service v0.1.0 (/Users/7thlegion/Desktop/Orca/apps/scorpius/crates/ledger-service)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.19s
+warning: the following packages contain code that will be rejected by a future version of Rust: sqlx-postgres v0.7.4
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

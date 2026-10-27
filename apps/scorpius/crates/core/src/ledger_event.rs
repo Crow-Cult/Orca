@@ -57,6 +57,12 @@ pub enum LedgerEvent {
         amount: Money,
         /// Optional reference to external deposit (e.g., blockchain tx hash, bank transfer ID)
         external_reference: Option<String>,
+        /// Business idempotency key. Empty on events written before durable commands.
+        #[serde(default)]
+        request_id: String,
+        /// Platform account debited so the deposit is balanced. Empty means no contra leg.
+        #[serde(default)]
+        source_account: String,
     },
 
     /// Funds withdrawn from a user's account.
@@ -80,6 +86,9 @@ pub enum LedgerEvent {
         user_id: UserId,
         asset: String,
         amount: Money,
+        /// Order that owns this reservation. Empty on events written before order-scoped reserves.
+        #[serde(default)]
+        order_id: String,
     },
 
     /// Funds released (unlocked) back to available balance.
@@ -92,6 +101,9 @@ pub enum LedgerEvent {
         user_id: UserId,
         asset: String,
         amount: Money,
+        /// Order whose reservation was released.
+        #[serde(default)]
+        order_id: String,
     },
 
     /// Trade settled between buyer and seller.
@@ -114,6 +126,22 @@ pub enum LedgerEvent {
         maker_order_id: Option<String>,
         /// Taker order ID (for audit trail)
         taker_order_id: Option<String>,
+        /// Quote fee charged to the buyer, in `quote_amount`'s scale. The buyer's
+        /// locked quote decreases by `quote_amount + buyer_fee`.
+        #[serde(default)]
+        buyer_fee: i64,
+        /// Quote fee charged to the seller. The seller receives `quote_amount - seller_fee`.
+        #[serde(default)]
+        seller_fee: i64,
+        /// Buyer's reservation order id.
+        #[serde(default)]
+        buyer_order_id: String,
+        /// Seller's reservation order id.
+        #[serde(default)]
+        seller_order_id: String,
+        /// Account credited with `buyer_fee + seller_fee`.
+        #[serde(default)]
+        fee_account: String,
     },
 }
 

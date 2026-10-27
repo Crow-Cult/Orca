@@ -34,9 +34,9 @@ if ! psql "$DATABASE_URL" -c "SELECT 1" > /dev/null 2>&1; then
 fi
 echo -e "${GREEN}✅ Database connection OK${NC}\n"
 
-# Run ledger integration tests
+# Run ledger integration tests, including the durable serving ledger.
 echo -e "${YELLOW}📊 Running Ledger Integration Tests...${NC}"
-if cargo test --package ledger --test integration_test; then
+if cargo test --package ledger --test integration_test && cargo test --package ledger --test durable_ledger; then
     echo -e "${GREEN}✅ Ledger tests passed${NC}\n"
 else
     echo -e "${RED}❌ Ledger tests failed${NC}\n"
@@ -45,7 +45,7 @@ fi
 
 # Run matching engine tests
 echo -e "${YELLOW}⚡ Running Matching Engine Tests...${NC}"
-if cargo test --package matching --test integration_test; then
+if cargo test --package matching --test integration_test && cargo test --package matching --test durable_matching; then
     echo -e "${GREEN}✅ Matching engine tests passed${NC}\n"
 else
     echo -e "${RED}❌ Matching engine tests failed${NC}\n"

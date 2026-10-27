@@ -1,6 +1,7 @@
 //! Two-market isolation, ID lifecycle, replay determinism, and the shared
-//! SOL/USDC fill-notional fixture. Persistence across process restart is
-//! owned by M1-E03-T01; these tests prove in-process determinism only.
+//! SOL/USDC fill-notional fixture. The durable command log is covered by
+//! `durable_matching`. These tests stay in memory. Rebuilding the book after
+//! a process restart is M1-E03-T02.
 
 use matching::router::{MarketRouter, PlaceCommand};
 use matching::{CancelOutcome, Trade};

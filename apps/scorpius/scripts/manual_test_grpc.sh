@@ -52,4 +52,4 @@ grpcurl -plaintext -d '{
 }' "$LEDGER" exchange.ledger.LedgerService/Release
 echo ""
 
-echo "Done. Ledger/Matching services use in-memory state (no DB persistence)."
+echo "Done. ledger-service and matching-service persist to Postgres. A matching-service restart does not rebuild the live book."

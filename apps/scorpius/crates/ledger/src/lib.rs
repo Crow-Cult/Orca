@@ -1,8 +1,10 @@
 pub mod balance_read_model;
 pub mod core;
+pub mod durable;
 pub mod event_store;
 pub mod grpc;
 pub mod ledger_with_events;
+pub mod migrate;
 pub mod postgres_store;
 pub mod projector;
 pub mod replay;

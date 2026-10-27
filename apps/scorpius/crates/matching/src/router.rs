@@ -4,12 +4,13 @@ use scorpius_core::{
     AccountId, ClientOrderId, MarketId, MarketRegistry, Order, OrderId, OrderStatus, OrderType,
     PriceTicks, QtyLots, RejectCode, Side, TimeInForce,
 };
+use serde::{Deserialize, Serialize};
 
 use crate::engine::{BookDepth, CancelError, CancelOutcome, MarketEngine, Trade};
 
 /// A place-order command as received by matching (ticks and lots, resolved
 /// account). Two commands are the same request only if every field is equal.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlaceCommand {
     pub account_id: AccountId,
     pub client_order_id: ClientOrderId,
@@ -60,10 +61,11 @@ struct ClientOrderRecord {
 /// `order_id` values come from one monotonic counter shared by all markets, and
 /// `trade_id` is `<market_id>-<trade_seq>`, so neither can collide across
 /// markets. Allocation depends only on the sequence of accepted commands, so
-/// replaying the same commands into a fresh router yields the same IDs. State
-/// is in memory: surviving a restart requires the durable matching log
-/// (M1-E03-T01).
-#[derive(Debug)]
+/// replaying the same commands into a fresh router yields the same IDs. This
+/// struct stays in memory. The serving writer records each outcome before
+/// acknowledging it (M1-E03-T01). A new process does not rebuild the book
+/// from that log until M1-E03-T02.
+#[derive(Debug, Clone)]
 pub struct MarketRouter {
     markets: BTreeMap<MarketId, MarketEngine>,
     next_order_id: u64,
@@ -73,12 +75,19 @@ pub struct MarketRouter {
 
 impl MarketRouter {
     pub fn new(registry: &MarketRegistry) -> Self {
+        Self::with_next_order_id(registry, 1)
+    }
+
+    /// `new` starts at 1. Tests that share a database pass a high first id so
+    /// `cancel:{order_id}` keys stay off the low ids a dev server may already
+    /// have stored.
+    pub fn with_next_order_id(registry: &MarketRegistry, next_order_id: u64) -> Self {
         Self {
             markets: registry
                 .markets()
                 .map(|config| (config.market_id, MarketEngine::new(config.clone())))
                 .collect(),
-            next_order_id: 1,
+            next_order_id,
             order_markets: HashMap::new(),
             client_orders: HashMap::new(),
         }

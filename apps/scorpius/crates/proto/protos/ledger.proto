@@ -44,6 +44,7 @@ string user_id = 2;
 string asset = 3; // e.g. BTC, USDT
 int64 amount = 4; // fixed-point
 uint32 scale = 5; // decimals
+uint64 order_id = 6; // reservation owner; 0 means use request_id
 }
 
 
@@ -59,10 +60,12 @@ string user_id = 2;
 string asset = 3;
 int64 amount = 4;
 uint32 scale = 5;
+uint64 order_id = 6; // reservation owner; 0 means use request_id
 }
 
 message ReleaseResponse {
 bool success = 1;
+string reason = 2;
 }
 
 
@@ -75,8 +78,16 @@ string quote_asset = 5; // USDT
 int64 base_amount = 6;
 int64 quote_amount = 7;
 uint32 scale = 8;
+uint32 base_scale = 9;
+uint32 quote_scale = 10;
+uint64 buyer_order_id = 11;
+uint64 seller_order_id = 12;
+int64 quote_notional = 13;
+int64 buyer_fee = 14;
+int64 seller_fee = 15;
 }
 
 message SettleTradeResponse {
 bool success = 1;
+string reason = 2;
 }

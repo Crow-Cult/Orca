@@ -6,12 +6,12 @@ type: phase
 status: in_progress
 entry_gate: G-M0
 exit_gate: G-M1
-updated: 2026-10-17
+updated: 2026-10-27
 ```
 
 **Outcome:** A durable, correct API-driven spot trading flow, initially restricted to trusted test environments.
 
-**Exit gate `G-M1`:** All M1 tasks accepted; deposit/reserve/fill/settle/cancel flow passes with partial fills and restart; no duplicate financial effects, lost acknowledged state, market leakage or stranded completed-order reservations.
+**Exit gate** `G-M1`**:** All M1 tasks accepted; deposit/reserve/fill/settle/cancel flow passes with partial fills and restart; no duplicate financial effects, lost acknowledged state, market leakage or stranded completed-order reservations.
 
 **Execution rules:** Read [the backlog contract](README.md) before using task states, dependencies or evidence paths. All tasks inherit the phase entry gate. Existing source is a starting point, not completion evidence. Paths for proposed documents/services are outputs to create, not claims they already exist.
 
@@ -80,7 +80,7 @@ assignee: unassigned
 evidence: [docs/evidence/M1/M1-E01-T02.md]
 blockers:
   - U-11 independent review of money and matching implementation
-  - Restart survival of public IDs depends on M1-E03-T01 (in-process replay only)
+  - Restart survival of public IDs depends on M1-E03-T02. M1-E03-T01 records the log and does not rebuild the book
   - M1-E01-T01 is in_review, not accepted
 ```
 
@@ -94,7 +94,7 @@ blockers:
 
 - [x] `M1-E01-T02-S01` — Replace unsafe identity shortcuts with the agreed stable IDs and application-account mapping.
 - [x] `M1-E01-T02-S02` — Route commands and queries to a market-specific engine; enforce configured-market restrictions until isolation is implemented.
-- [ ] `M1-E01-T02-S03` — Verify deterministic IDs across replay and prevent order/fill ID collisions across markets and process restarts. In-process replay and cross-market uniqueness are verified; survival across a process restart remains blocked on M1-E03-T01.
+- [ ] `M1-E01-T02-S03` — Verify deterministic IDs across replay and prevent order/fill ID collisions across markets and process restarts. In-process replay and cross-market uniqueness are verified. The matching log exists (M1-E03-T01). Survival across a process restart remains blocked on M1-E03-T02, which does not rebuild the book yet.
 
 ## M1-E02 — Authoritative ledger and reservations
 
@@ -102,7 +102,7 @@ blockers:
 id: M1-E02
 parent: M1
 type: epic
-status: not_started
+status: in_progress
 owner_role: Ledger
 accountable_person: Ali Ahmadi
 assignee: unassigned
@@ -121,11 +121,13 @@ priority: P0
 id: M1-E02-T01
 parent: M1-E02
 type: task
-status: not_started
+status: in_review
 depends_on: [M1-E01-T01, M0-E03-T02]
 assignee: unassigned
-evidence: []
-blockers: []
+evidence: [docs/evidence/M1/M1-E02-T01.md]
+blockers:
+  - U-11 independent review of the durable ledger
+  - M1-E01-T01 is in_review, not accepted
 ```
 
 **Deliverable:** Durable ledger service and versioned database migrations.
@@ -136,9 +138,9 @@ blockers: []
 
 **Subtasks (execute in order):**
 
-- [ ] `M1-E02-T01-S01` — Inspect current event-store/ledger implementation against the contract; define transaction boundaries and journal invariants.
-- [ ] `M1-E02-T01-S02` — Wire the durable implementation into the selected gRPC service with required constraints and safe migrations.
-- [ ] `M1-E02-T01-S03` — Test crashes around commit, duplicate requests and concurrent changes; prove failed operations leave no partial postings.
+- [x] `M1-E02-T01-S01` — Inspect current event-store/ledger implementation against the contract; define transaction boundaries and journal invariants.
+- [x] `M1-E02-T01-S02` — Wire the durable implementation into the selected gRPC service with required constraints and safe migrations.
+- [x] `M1-E02-T01-S03` — Test crashes around commit, duplicate requests and concurrent changes; prove failed operations leave no partial postings.
 
 ### M1-E02-T02 — Implement order-scoped reserves and settlement receipts
 
@@ -146,11 +148,14 @@ blockers: []
 id: M1-E02-T02
 parent: M1-E02
 type: task
-status: not_started
+status: in_review
 depends_on: [M1-E02-T01, M1-E01-T02]
 assignee: unassigned
-evidence: []
-blockers: []
+evidence: [docs/evidence/M1/M1-E02-T02.md]
+blockers:
+  - U-11 independent review of the durable ledger
+  - M1-E01-T02 is in_review, not accepted
+  - M1-E02-T01 is in_review, not accepted
 ```
 
 **Deliverable:** Reservation records and idempotent settlement/release operations.
@@ -161,9 +166,9 @@ blockers: []
 
 **Subtasks (execute in order):**
 
-- [ ] `M1-E02-T02-S01` — Track each reservation by account, order and asset with available, consumed and released amounts.
-- [ ] `M1-E02-T02-S02` — Implement atomic settlement receipts keyed by stable fill ID and explicit fee postings, including conservative reserve sizing.
-- [ ] `M1-E02-T02-S03` — Test partial fills, price improvement, duplicate settlements, excess release attempts and failed settlement rollback.
+- [x] `M1-E02-T02-S01` — Track each reservation by account, order and asset with available, consumed and released amounts.
+- [x] `M1-E02-T02-S02` — Implement atomic settlement receipts keyed by stable fill ID and explicit fee postings, including conservative reserve sizing.
+- [x] `M1-E02-T02-S03` — Test partial fills, price improvement, duplicate settlements, excess release attempts and failed settlement rollback.
 
 ## M1-E03 — Durable matching and recovery
 
@@ -171,7 +176,7 @@ blockers: []
 id: M1-E03
 parent: M1
 type: epic
-status: not_started
+status: in_progress
 owner_role: Matching
 accountable_person: Ali Ahmadi
 assignee: unassigned
@@ -190,11 +195,11 @@ priority: P0
 id: M1-E03-T01
 parent: M1-E03
 type: task
-status: not_started
+status: in_review
 depends_on: [M1-E01-T02, M0-E03-T02]
 assignee: unassigned
-evidence: []
-blockers: []
+evidence: [docs/evidence/M1/M1-E03-T01.md]
+blockers: [U-11, M1-E01-T02]
 ```
 
 **Deliverable:** Durable matching log/outbox and original-response lookup.
@@ -205,9 +210,9 @@ blockers: []
 
 **Subtasks (execute in order):**
 
-- [ ] `M1-E03-T01-S01` — Implement ordered per-market command storage and versioned event/outcome records with stable request keys.
-- [ ] `M1-E03-T01-S02` — Persist outcomes and publication intent under the selected durable commit protocol; return original outcomes on retries.
-- [ ] `M1-E03-T01-S03` — Test failures before/after persistence and acknowledgement, including fully filled orders absent from the live book.
+- [x] `M1-E03-T01-S01` — Implement ordered per-market command storage and versioned event/outcome records with stable request keys.
+- [x] `M1-E03-T01-S02` — Persist outcomes and publication intent under the selected durable commit protocol; return original outcomes on retries.
+- [x] `M1-E03-T01-S03` — Test failures before/after persistence and acknowledgement, including fully filled orders absent from the live book.
 
 ### M1-E03-T02 — Implement replay, snapshots and writer fencing
 

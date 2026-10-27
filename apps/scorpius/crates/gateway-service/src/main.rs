@@ -273,6 +273,7 @@ async fn execute_order(
             asset: asset.symbol.clone(),
             amount: validated.reserve_amount.0,
             scale: asset.decimals,
+            order_id: 0,
         })
         .await
         .map_err(|e| {
@@ -376,6 +377,7 @@ async fn release_reservation(
             asset: asset.symbol.clone(),
             amount: amount.0,
             scale: asset.decimals,
+            order_id: 0,
         })
         .await;
     match result {

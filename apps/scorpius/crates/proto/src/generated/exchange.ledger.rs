@@ -63,6 +63,9 @@ pub struct ReserveRequest {
     /// decimals
     #[prost(uint32, tag = "5")]
     pub scale: u32,
+    /// reservation owner; 0 means use request_id
+    #[prost(uint64, tag = "6")]
+    pub order_id: u64,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -87,12 +90,17 @@ pub struct ReleaseRequest {
     pub amount: i64,
     #[prost(uint32, tag = "5")]
     pub scale: u32,
+    /// reservation owner; 0 means use request_id
+    #[prost(uint64, tag = "6")]
+    pub order_id: u64,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ReleaseResponse {
     #[prost(bool, tag = "1")]
     pub success: bool,
+    #[prost(string, tag = "2")]
+    pub reason: ::prost::alloc::string::String,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -116,12 +124,28 @@ pub struct SettleTradeRequest {
     pub quote_amount: i64,
     #[prost(uint32, tag = "8")]
     pub scale: u32,
+    #[prost(uint32, tag = "9")]
+    pub base_scale: u32,
+    #[prost(uint32, tag = "10")]
+    pub quote_scale: u32,
+    #[prost(uint64, tag = "11")]
+    pub buyer_order_id: u64,
+    #[prost(uint64, tag = "12")]
+    pub seller_order_id: u64,
+    #[prost(int64, tag = "13")]
+    pub quote_notional: i64,
+    #[prost(int64, tag = "14")]
+    pub buyer_fee: i64,
+    #[prost(int64, tag = "15")]
+    pub seller_fee: i64,
 }
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SettleTradeResponse {
     #[prost(bool, tag = "1")]
     pub success: bool,
+    #[prost(string, tag = "2")]
+    pub reason: ::prost::alloc::string::String,
 }
 /// Generated client implementations.
 pub mod ledger_service_client {

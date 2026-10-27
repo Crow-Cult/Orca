@@ -1,0 +1,233 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+warning: the following packages contain code that will be rejected by a future version of Rust: sqlx-postgres v0.7.4
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/main.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/api-b783a47428b0a2bb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/app-60d731fa06ae0242)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/gateway-3e24362c67f7c496)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/gateway_service-89cfabb493f14e9a)
+
+running 10 tests
+test api::tests::status_codes_follow_contract ... ok
+test identity::tests::header_is_ignored_unless_trusted_test_mode ... ok
+test identity::tests::mapping_is_stable_and_one_per_subject ... ok
+test idempotency::tests::abandon_only_releases_in_flight_claims ... ok
+test idempotency::tests::replay_conflict_and_account_scoping ... ok
+test api::tests::invalid_client_order_id_is_rejected ... ok
+test api::tests::example_7_1_reserves_notional_plus_fee_buffer ... ok
+test api::tests::sell_reserves_base_atomic_units ... ok
+test api::tests::equivalent_decimal_spellings_share_a_fingerprint ... ok
+test api::tests::fixture_rejections_map_to_contract_codes_and_statuses ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/ledger-772bff79d3f1be54)
+
+running 21 tests
+test durable::tests::refuses_non_test_database_names ... ok
+test test::tests::balance_initialization ... ok
+test test::tests::complex_flow_with_multiple_operations ... ok
+test test::tests::multiple_releases ... ok
+test test::tests::multiple_users_and_assets ... ok
+test test::tests::release_exact_amount ... ok
+test test::tests::release_idempotency ... ok
+test test::tests::multiple_reserves ... ok
+test test::tests::release_insufficient_locked_funds ... ok
+test test::tests::reserve_and_release_flow ... ok
+test test::tests::reserve_exact_amount ... ok
+test test::tests::reserve_idempotency ... ok
+test test::tests::reserve_insufficient_funds ... ok
+test test::tests::settle_trade_buyer_insufficient_locked ... ok
+test test::tests::settle_trade_flow ... ok
+test test::tests::settle_trade_idempotency ... ok
+test test::tests::settle_trade_seller_insufficient_locked ... ok
+test test::tests::test_balance_read_model_rebuild_from_scratch ... ignored
+test test::tests::settle_trade_with_existing_balances ... ok
+test test::tests::test_projector_rebuild ... ignored
+test test::tests::test_projector_sync ... ignored
+
+test result: ok. 18 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/durable_ledger.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/durable_ledger-c14dfd216a5ca364)
+
+running 7 tests
+test scale_mismatch_is_rejected ... ok
+test duplicate_request_replays_and_conflict_posts_nothing ... ok
+test migrations_apply_twice_without_changing_rows ... ok
+test concurrent_reserves_cannot_overspend ... ok
+test partial_fills_settle_once_and_release_only_the_remainder ... ok
+test restart_reproduces_available_and_locked ... ok
+test rejected_reserve_leaves_no_event ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+
+     Running tests/integration_test.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/integration_test-3fef52fc081a9b9d)
+
+running 6 tests
+test test_idempotency ... ok
+test test_event_persistence_and_replay ... ok
+test test_ledger_settle_trade_flow ... ok
+test test_end_to_end_order_flow ... ok
+test test_balance_read_model_projection ... ok
+test test_ledger_reserve_release_flow ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+     Running unittests src/main.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/ledger_service-7d37ea9662b856a5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/market_data-7d04195d08f4b296)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/matching-d2ec991c6619141a)
+
+running 14 tests
+test matching_event_projector::tests::test_projector_rebuild ... ignored
+test matching_event_projector::tests::test_projector_sync ... ignored
+test tests::engine_tests::halted_market_rejects_place_and_cancel ... ok
+test tests::engine_tests::max_size_fill_notional_fits ... ok
+test tests::engine_tests::same_price_full_match ... ok
+test tests::engine_tests::partial_fill_rests_remainder ... ok
+test tests::engine_tests::cancel_lifecycle ... ok
+test tests::engine_tests::fills_are_reported_per_order ... ok
+test tests::engine_tests::boundary_rejections_leave_state_unchanged ... ok
+test tests::engine_tests::depth_aggregates_and_orders_levels_best_first ... ok
+test tests::engine_tests::non_crossing_orders_rest ... ok
+test tests::engine_tests::executes_at_maker_price ... ok
+test tests::engine_tests::price_priority_and_multi_level_sweep ... ok
+test tests::engine_tests::time_priority_within_level ... ok
+
+test result: ok. 12 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/matching-36224303aed4f45f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/integration_test.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/integration_test-3620f9c4123f83df)
+
+running 7 tests
+test unknown_and_halted_markets_are_rejected_before_id_allocation ... ok
+test cancel_with_wrong_market_or_account_is_not_found ... ok
+test crossing_orders_in_different_markets_never_match ... ok
+test example_7_2_fill_notionals_from_shared_fixture ... ok
+test trade_ids_are_per_market_and_never_collide ... ok
+test id_lifecycle_place_partial_status_retry_cancel ... ok
+test replaying_the_same_commands_yields_identical_ids_and_books ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/matching_service-1a597d701e6abff5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/proto-c1e343fca833e2b8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/scorpius_core-9f6298b5d4c3c94e)
+
+running 25 tests
+test fees::tests::failed_charge_leaves_state_unchanged ... ok
+test fees::tests::cumulative_rounding_charges_once_per_role ... ok
+test fees::tests::cumulative_fee_charges_increments ... ok
+test fees::tests::fee_rounds_up ... ok
+test fees::tests::reserves_match_section_7_1 ... ok
+test ids::tests::market_trade_id_round_trips ... ok
+test ids::tests::client_order_id_rules ... ok
+test ids::tests::order_id_parse_is_strict ... ok
+test money::tests::add_and_sub_are_checked ... ok
+test money::tests::mul_is_checked ... ok
+test money::tests::scale_mismatch_is_an_error_not_a_panic ... ok
+test numeric::tests::formats_with_fixed_decimals ... ok
+test numeric::tests::never_rounds_extra_decimals ... ok
+test numeric::tests::notional_is_checked ... ok
+test numeric::tests::parses_plain_decimals ... ok
+test numeric::tests::rejects_malformed_strings ... ok
+test numeric::tests::reports_overflow_for_huge_values ... ok
+test reject::tests::codes_round_trip_through_strings ... ok
+test market_config::tests::derives_contract_parameters ... ok
+test market_config::tests::formats_round_trip ... ok
+test market_config::tests::rejects_unknown_fields ... ok
+test market_config::tests::unknown_market_is_rejected ... ok
+test market_config::tests::halted_and_closed_markets_reject ... ok
+test market_config::tests::checked_in_config_matches_contract ... ok
+test market_config::tests::rejects_invalid_configurations ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/properties.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/properties-b66cf194d7d59c84)
+
+running 6 tests
+test price_and_quantity_round_trip ... ok
+test sell_reservation_matches_delivery ... ok
+test decimal_round_trip ... ok
+test buy_reservation_covers_any_settlement ... ok
+test numeric_strings_are_exact ... ok
+test validation_never_panics ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/worked_examples.rs (/var/folders/jq/pn9lw0wd4yl0ggvz_8nrlqvh0000gn/T/cursor-sandbox-cache/bcd10d897210c7d962e42095e224d97d/cargo-target/debug/deps/worked_examples-6087764e2dd05ee7)
+
+running 7 tests
+test example_7_6_cancel_after_first_fill_releases_remaining_reservation ... ok
+test example_7_3_rounding ... ok
+test example_7_2_fills_price_improvement_and_release ... ok
+test example_7_4_rejections_before_mutation ... ok
+test fixture_rates_match_config ... ok
+test example_7_1_valid_limit_buy ... ok
+test valid_limit_sell_reserves_base ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests ledger
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests matching
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests proto
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests scorpius_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit:0

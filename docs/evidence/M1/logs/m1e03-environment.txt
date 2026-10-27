@@ -1,0 +1,5 @@
+date: 2026-10-27T20:35:57Z
+rustc 1.89.0 (29483883e 2025-08-04)
+cargo 1.89.0 (c24e10642 2025-06-23)
+libprotoc 33.4
+revision: 4c12db8 (working tree)

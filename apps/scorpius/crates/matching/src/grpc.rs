@@ -13,27 +13,55 @@ use scorpius_core::{
     Side, TimeInForce,
 };
 
+use crate::durable::{DurableError, DurableMatcher, PlaceReceipt};
 use crate::engine::{CancelOutcome, Trade};
 use crate::router::{MarketRouter, PlaceCommand};
 
-/// gRPC adapter around the synchronous [`MarketRouter`].
+/// gRPC adapter. The in-memory router serves existing tests and the legacy
+/// binary. `matching-service` uses [`DurableMatcher`], which commits before
+/// it acknowledges.
 #[derive(Clone)]
 pub struct MatchingGrpcService {
-    router: Arc<Mutex<MarketRouter>>,
+    books: Books,
+}
+
+#[derive(Clone)]
+enum Books {
+    Memory(Arc<Mutex<MarketRouter>>),
+    Durable(DurableMatcher),
 }
 
 impl MatchingGrpcService {
     pub fn new(router: MarketRouter) -> Self {
         Self {
-            router: Arc::new(Mutex::new(router)),
+            books: Books::Memory(Arc::new(Mutex::new(router))),
+        }
+    }
+
+    pub fn durable(matcher: DurableMatcher) -> Self {
+        Self {
+            books: Books::Durable(matcher),
         }
     }
 
     #[allow(clippy::result_large_err)]
-    fn router(&self) -> Result<MutexGuard<'_, MarketRouter>, Status> {
-        self.router
-            .lock()
-            .map_err(|_| Status::internal("matching state unavailable"))
+    fn memory(&self) -> Result<MutexGuard<'_, MarketRouter>, Status> {
+        match &self.books {
+            Books::Memory(router) => router
+                .lock()
+                .map_err(|_| Status::internal("matching state unavailable")),
+            Books::Durable(_) => Err(Status::internal("matching state unavailable")),
+        }
+    }
+
+    async fn with_router<T>(&self, f: impl FnOnce(&MarketRouter) -> T) -> Result<T, Status> {
+        match &self.books {
+            Books::Memory(_) => Ok(f(&*self.memory()?)),
+            Books::Durable(matcher) => {
+                let guard = matcher.router().lock().await;
+                Ok(f(&guard))
+            }
+        }
     }
 }
 
@@ -110,15 +138,37 @@ pub fn trade_to_proto(trade: &Trade) -> TradeExecuted {
     }
 }
 
-fn place_rejected(code: RejectCode, order_id: Option<OrderId>) -> PlaceOrderResponse {
+fn place_rejected(
+    code: RejectCode,
+    order_id: Option<OrderId>,
+    replayed: bool,
+) -> PlaceOrderResponse {
     PlaceOrderResponse {
         accepted: false,
         reject_code: code.as_str().to_string(),
         order_id: order_id.map(|id| id.0).unwrap_or(0),
         order: None,
         trades: vec![],
-        replayed: false,
+        replayed,
     }
+}
+
+fn place_response(receipt: PlaceReceipt) -> PlaceOrderResponse {
+    match receipt.result {
+        Ok(outcome) => PlaceOrderResponse {
+            accepted: true,
+            reject_code: String::new(),
+            order_id: outcome.order.id.0,
+            order: Some(order_to_proto(&outcome.order)),
+            trades: outcome.trades.iter().map(trade_to_proto).collect(),
+            replayed: receipt.replayed || outcome.replayed,
+        },
+        Err(reject) => place_rejected(reject.code, reject.order_id, receipt.replayed),
+    }
+}
+
+fn unavailable(error: DurableError) -> Status {
+    Status::unavailable(error.to_string())
 }
 
 fn parse_place(req: &PlaceOrderRequest) -> Result<PlaceCommand, RejectCode> {
@@ -152,21 +202,17 @@ impl MatchingService for MatchingGrpcService {
         let req = request.into_inner();
         let command = match parse_place(&req) {
             Ok(command) => command,
-            Err(code) => return Ok(Response::new(place_rejected(code, None))),
+            Err(code) => return Ok(Response::new(place_rejected(code, None, false))),
         };
-        let outcome = self.router()?.place(command);
-        let response = match outcome {
-            Ok(outcome) => PlaceOrderResponse {
-                accepted: true,
-                reject_code: String::new(),
-                order_id: outcome.order.id.0,
-                order: Some(order_to_proto(&outcome.order)),
-                trades: outcome.trades.iter().map(trade_to_proto).collect(),
-                replayed: outcome.replayed,
-            },
-            Err(reject) => place_rejected(reject.code, reject.order_id),
+        let receipt = match &self.books {
+            Books::Memory(_) => {
+                let result = self.memory()?.place(command);
+                let replayed = matches!(&result, Ok(outcome) if outcome.replayed);
+                PlaceReceipt { result, replayed }
+            }
+            Books::Durable(matcher) => matcher.place(command).await.map_err(unavailable)?,
         };
-        Ok(Response::new(response))
+        Ok(Response::new(place_response(receipt)))
     }
 
     async fn cancel_order(
@@ -174,11 +220,21 @@ impl MatchingService for MatchingGrpcService {
         request: Request<CancelOrderRequest>,
     ) -> Result<Response<CancelOrderResponse>, Status> {
         let req = request.into_inner();
-        let result = self.router()?.cancel(
-            AccountId(req.account_id),
-            MarketId(req.market_id),
-            OrderId(req.order_id),
-        );
+        let result = match &self.books {
+            Books::Memory(_) => self.memory()?.cancel(
+                AccountId(req.account_id),
+                MarketId(req.market_id),
+                OrderId(req.order_id),
+            ),
+            Books::Durable(matcher) => matcher
+                .cancel(
+                    AccountId(req.account_id),
+                    MarketId(req.market_id),
+                    OrderId(req.order_id),
+                )
+                .await
+                .map_err(unavailable)?,
+        };
         let response = match result {
             Ok(CancelOutcome::Cancelled { order, cancelled }) => CancelOrderResponse {
                 success: true,
@@ -211,8 +267,8 @@ impl MatchingService for MatchingGrpcService {
     ) -> Result<Response<GetOrderResponse>, Status> {
         let req = request.into_inner();
         let found = self
-            .router()?
-            .order(AccountId(req.account_id), OrderId(req.order_id));
+            .with_router(|router| router.order(AccountId(req.account_id), OrderId(req.order_id)))
+            .await?;
         let response = match found {
             Some((order, fills)) => GetOrderResponse {
                 found: true,
@@ -234,8 +290,8 @@ impl MatchingService for MatchingGrpcService {
     ) -> Result<Response<MatchingOrderBookResponse>, Status> {
         let req = request.into_inner();
         let depth = self
-            .router()?
-            .depth(MarketId(req.market_id), req.depth as usize)
+            .with_router(|router| router.depth(MarketId(req.market_id), req.depth as usize))
+            .await?
             .map_err(unknown_market)?;
         let level = |(price, qty): (PriceTicks, QtyLots)| MatchingPriceLevel {
             price_ticks: price.0,
@@ -254,8 +310,8 @@ impl MatchingService for MatchingGrpcService {
     ) -> Result<Response<ListRestingOrdersResponse>, Status> {
         let req = request.into_inner();
         let orders = self
-            .router()?
-            .resting_orders(MarketId(req.market_id))
+            .with_router(|router| router.resting_orders(MarketId(req.market_id)))
+            .await?
             .map_err(unknown_market)?;
         Ok(Response::new(ListRestingOrdersResponse {
             orders: orders.iter().map(order_to_proto).collect(),

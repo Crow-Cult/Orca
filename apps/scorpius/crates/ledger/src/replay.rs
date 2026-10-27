@@ -62,6 +62,7 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
             user_id,
             asset,
             amount,
+            source_account,
             ..
         } => {
             // Idempotency check: skip if already processed
@@ -75,6 +76,10 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
             balance
                 .credit_available(*amount)
                 .map_err(money_event_error)?;
+            if !source_account.is_empty() {
+                let source = ledger.balance_mut(source_account, asset, Money::new(0, amount.scale));
+                source.debit_available(*amount).map_err(money_event_error)?;
+            }
 
             // Mark as processed
             ledger.processed_requests.insert(metadata.event_id.clone());
@@ -114,6 +119,7 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
             user_id,
             asset,
             amount,
+            ..
         } => {
             // Use request_id as idempotency key
             if ledger.processed_requests.contains(request_id) {
@@ -140,6 +146,7 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
             user_id,
             asset,
             amount,
+            ..
         } => {
             if ledger.processed_requests.contains(request_id) {
                 return Ok(());
@@ -168,11 +175,24 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
             quote_asset,
             base_amount,
             quote_amount,
+            buyer_fee,
+            seller_fee,
+            fee_account,
             ..
         } => {
             if ledger.processed_requests.contains(trade_id) {
                 return Ok(());
             }
+
+            let buyer_debit = quote_amount
+                .checked_add(Money::new(*buyer_fee, quote_amount.scale))
+                .map_err(money_event_error)?;
+            let seller_credit = quote_amount
+                .checked_sub(Money::new(*seller_fee, quote_amount.scale))
+                .map_err(money_event_error)?;
+            let fee_total = Money::new(*buyer_fee, quote_amount.scale)
+                .checked_add(Money::new(*seller_fee, quote_amount.scale))
+                .map_err(money_event_error)?;
 
             // Buyer: locked quote -> available base
             {
@@ -182,15 +202,15 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
                     Money::new(0, quote_amount.scale),
                 );
 
-                if is_less_event(buyer_quote.locked, *quote_amount)? {
+                if is_less_event(buyer_quote.locked, buyer_debit)? {
                     return Err(EventStoreError::InvalidEvent(format!(
                         "Buyer locked insufficient for trade: buyer={}, asset={}, locked={:?}, required={:?}",
-                        buyer_id, quote_asset, buyer_quote.locked, quote_amount
+                        buyer_id, quote_asset, buyer_quote.locked, buyer_debit
                     )));
                 }
 
                 buyer_quote
-                    .debit_locked(*quote_amount)
+                    .debit_locked(buyer_debit)
                     .map_err(money_event_error)?;
             }
 
@@ -232,7 +252,14 @@ fn replay_event(ledger: &mut Ledger, event: &LedgerEvent) -> Result<(), EventSto
                     Money::new(0, quote_amount.scale),
                 );
                 seller_quote
-                    .credit_available(*quote_amount)
+                    .credit_available(seller_credit)
+                    .map_err(money_event_error)?;
+            }
+
+            if !fee_account.is_empty() && fee_total.amount != 0 {
+                let fees =
+                    ledger.balance_mut(fee_account, quote_asset, Money::new(0, quote_amount.scale));
+                fees.credit_available(fee_total)
                     .map_err(money_event_error)?;
             }
 

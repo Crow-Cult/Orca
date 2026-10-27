@@ -82,6 +82,8 @@ impl<E: EventStore> EventSourcedLedger<E> {
             asset: asset.clone(),
             amount,
             external_reference,
+            request_id: String::new(),
+            source_account: String::new(),
         };
 
         // Append to store (idempotent)
@@ -185,6 +187,7 @@ impl<E: EventStore> EventSourcedLedger<E> {
             user_id,
             asset: asset.clone(),
             amount,
+            order_id: String::new(),
         };
 
         self.event_store.append(&event).await?;
@@ -235,6 +238,7 @@ impl<E: EventStore> EventSourcedLedger<E> {
             user_id,
             asset: asset.clone(),
             amount,
+            order_id: String::new(),
         };
 
         self.event_store.append(&event).await?;
@@ -315,6 +319,11 @@ impl<E: EventStore> EventSourcedLedger<E> {
             price,
             maker_order_id,
             taker_order_id,
+            buyer_fee: 0,
+            seller_fee: 0,
+            buyer_order_id: String::new(),
+            seller_order_id: String::new(),
+            fee_account: String::new(),
         };
 
         self.event_store.append(&event).await?;

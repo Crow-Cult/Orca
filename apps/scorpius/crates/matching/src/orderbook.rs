@@ -4,7 +4,7 @@ use scorpius_core::{OrderId, PriceTicks, Side};
 
 /// Price-time priority queues of resting order IDs for one market. Order state
 /// lives in the market engine; the book only orders the IDs.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct OrderBook {
     bids: BTreeMap<PriceTicks, VecDeque<OrderId>>,
     asks: BTreeMap<PriceTicks, VecDeque<OrderId>>,

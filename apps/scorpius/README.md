@@ -2,7 +2,7 @@
 
 Rust exchange services for the Orca repository: order matching, ledger, HTTP gateway and a balance read API. Planning, scope and acceptance live in the repository [docs](../../docs/README.md). The supported processes, ports and storage are described in the [runtime map](../../docs/services/runtime-map.md). The latest recorded build/test results are in the [M0 baseline](../../docs/evidence/M0/baseline.md).
 
-Current state: matching, ledger and gateway keep all state in memory and lose it on restart. Do not use them with real funds.
+Current state: ledger commands and matching commands commit to Postgres before they are acknowledged. The live order book is still process memory and is not rebuilt on startup. Gateway claims are still in memory. Do not use any of this with real funds.
 
 ## Prerequisites
 
@@ -40,8 +40,8 @@ The ledger integration tests delete the whole `ledger` event stream during clean
 Start matching and ledger first. The gateway connects to both at startup and exits if either is down.
 
 ```bash
-cargo run --package matching-service   # gRPC :50051
-cargo run --package ledger-service     # gRPC :50052
+cargo run --package matching-service   # gRPC :50051, needs DATABASE_URL
+cargo run --package ledger-service     # gRPC :50052, needs DATABASE_URL
 cargo run --package gateway-service    # HTTP :8080
 cargo run --package api                # HTTP :8081, needs DATABASE_URL
 ```
@@ -56,7 +56,7 @@ cargo run --package api                # HTTP :8081, needs DATABASE_URL
 | `SCORPIUS_MARKETS_CONFIG` | `apps/scorpius/config/markets.toml` | matching-service, gateway-service |
 | `SCORPIUS_TRUSTED_TEST_IDENTITY` | unset (401 on account routes) | gateway-service; set to `1` only on a developer machine |
 | `API_LISTEN_ADDR` | `0.0.0.0:8081` | api |
-| `DATABASE_URL` | `postgresql://localhost/scorpius` in `api` (set it explicitly) | api, tests, scripts |
+| `DATABASE_URL` | `postgresql://localhost/scorpius` in `api` (set it explicitly). The name must end in `_test` for matching-service and ledger-service | matching-service, ledger-service, api, tests, scripts |
 | `RUST_LOG` | unset | all |
 
 Place-order bodies use decimal strings and a numeric `market_id` (SOL/USDC is `2`). They must not include `user_id` or `account_id`. With `SCORPIUS_TRUSTED_TEST_IDENTITY=1`, send `x-scorpius-test-subject: <subject>`. Example 7.1 from the money contract:

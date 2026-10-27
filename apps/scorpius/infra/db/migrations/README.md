@@ -2,6 +2,8 @@
 
 This PostgreSQL schema implements an append-only event store for the Scorpius exchange, supporting deterministic replay, idempotency, and crash recovery.
 
+`schema.sql` is the baseline applied once by the test container. Later changes are versioned `V*.sql` files in this directory. `matching-service` and `ledger-service` share `schema_migrations` and do not run a recorded file again. `V002_ledger_reservations.sql` adds `ledger.balances`, `ledger.reservations`, `ledger.settlement_receipts`, and `idempotency_keys.payload_canonical`. `V003_matching_outbox.sql` adds `matching.outbox`. The journal stays in `public.events`. No process delivers `matching.outbox` yet.
+
 ## Design Principles
 
 ### 1. Append-Only Model

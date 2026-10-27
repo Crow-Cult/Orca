@@ -57,7 +57,7 @@ pub struct BookDepth {
 
 /// The single matching writer for one market. Orders from other markets are
 /// rejected, so books never interact.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct MarketEngine {
     config: MarketConfig,
     book: OrderBook,

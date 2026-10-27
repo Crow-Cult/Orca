@@ -138,15 +138,24 @@ impl BalanceReadModel {
                 quote_asset,
                 base_amount,
                 quote_amount,
+                buyer_fee,
+                seller_fee,
                 ..
             } => {
+                let buyer_debit = quote_amount
+                    .checked_add(Money::new(*buyer_fee, quote_amount.scale))
+                    .map_err(|e| EventStoreError::InvalidEvent(e.to_string()))?;
+                let seller_credit = quote_amount
+                    .checked_sub(Money::new(*seller_fee, quote_amount.scale))
+                    .map_err(|e| EventStoreError::InvalidEvent(e.to_string()))?;
+
                 // Buyer: locked quote -> available base
                 self.update_balance(
                     *buyer_id,
                     quote_asset,
                     quote_amount.scale,
                     |_available, locked| {
-                        *locked = locked.checked_sub(*quote_amount)?;
+                        *locked = locked.checked_sub(buyer_debit)?;
                         Ok(())
                     },
                     event_id,
@@ -186,7 +195,7 @@ impl BalanceReadModel {
                     quote_asset,
                     quote_amount.scale,
                     |available, _locked| {
-                        *available = available.checked_add(*quote_amount)?;
+                        *available = available.checked_add(seller_credit)?;
                         Ok(())
                     },
                     event_id,

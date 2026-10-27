@@ -2,6 +2,7 @@ use std::net::SocketAddr;
 
 use tonic::transport::Server;
 
+use matching::durable::DurableMatcher;
 use matching::grpc::MatchingGrpcService;
 use matching::router::MarketRouter;
 use scorpius_core::MarketRegistry;
@@ -16,6 +17,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|_| "0.0.0.0:50051".to_string())
         .parse()?;
 
+    let database_url = std::env::var("DATABASE_URL")
+        .map_err(|_| "DATABASE_URL is required and the database name must end in _test")?;
     let (registry, config_path) = MarketRegistry::load_from_env()?;
     for market in registry.markets() {
         tracing::info!(
@@ -28,7 +31,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     tracing::info!("market configuration loaded from {}", config_path.display());
 
-    let service = MatchingGrpcService::new(MarketRouter::new(&registry));
+    let matcher = DurableMatcher::connect(&database_url, MarketRouter::new(&registry)).await?;
+    let service = MatchingGrpcService::durable(matcher);
 
     tracing::info!("Matching gRPC service listening on {}", addr);
 
